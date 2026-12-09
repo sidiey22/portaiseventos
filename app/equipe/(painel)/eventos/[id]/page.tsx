@@ -1,7 +1,9 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Art } from "@/components/art";
 import { Icon } from "@/components/icons";
+import { RichEditor } from "@/components/rich-editor";
 import { availability, bandLabel, getEvent, lotSold, refDate, type EventFull } from "@/lib/events";
 import { applyFilters, answerText, loadRows, type Filters, type Row } from "@/lib/report";
 import { requireManager, type Staff } from "@/lib/staff";
@@ -155,7 +157,7 @@ function Edit({ e, s, Hidden }: { e: EventFull; s: Staff; Hidden: () => React.Re
         <div className="card stack"><h2 style={{ margin: 0 }}>Informações</h2>
           <label htmlFor="e-name">Nome do evento<input id="e-name" name="name" defaultValue={e.name} disabled={!a} /></label>
           <label htmlFor="e-sum">Descrição curta (cartão da vitrine)<input id="e-sum" name="summary" maxLength={160} defaultValue={e.summary} /></label>
-          <label htmlFor="e-desc">Sobre o evento<textarea id="e-desc" name="description" rows={5} defaultValue={e.description} /></label>
+          <RichEditor id="e-desc" name="description" label="Sobre o evento" defaultValue={e.description} />
           <div className="row">
             <label htmlFor="e-kind">Tipo<select id="e-kind" name="kind" defaultValue={e.kind} disabled={!a}><option value="paid">Pago</option><option value="free">Gratuito</option></select></label>
             <label htmlFor="e-cap">Vagas<input id="e-cap" name="capacity" type="number" min={1} defaultValue={e.capacity} disabled={!a} /></label>
@@ -220,9 +222,21 @@ async function Prices({ e, s, Hidden }: { e: EventFull; s: Staff; Hidden: () => 
           <thead><tr><th>Lote</th><th>Preço</th><th>Vendidos</th><th>Início</th><th>Fim</th><th>Situação</th><th /></tr></thead>
           <tbody>{e.lots.map((l, i) => {
             const st = l.ends_at && new Date(l.ends_at).getTime() <= now ? ["Encerrado", ""] : l.starts_at && new Date(l.starts_at).getTime() > now ? [`Começa ${formatDate(l.starts_at)}`, ""] : sold[i]! >= l.quantity ? ["Esgotado", ""] : av.lot?.id === l.id ? ["Vigente", "ok"] : ["Aguardando", ""];
-            return (<tr key={l.id}><td>{l.name}</td><td className="num">{formatBRL(l.price_cents)}</td><td className="num">{sold[i]} / {l.quantity}</td><td>{l.starts_at ? formatDateTime(l.starts_at) : "—"}</td><td>{l.ends_at ? formatDateTime(l.ends_at) : "—"}</td>
+            return (<Fragment key={l.id}>
+            <tr><td>{l.name}</td><td className="num">{formatBRL(l.price_cents)}</td><td className="num">{sold[i]} / {l.quantity}</td><td>{l.starts_at ? formatDateTime(l.starts_at) : "—"}</td><td>{l.ends_at ? formatDateTime(l.ends_at) : "—"}</td>
               <td><span className={`badge ${st[1]}`}>{st[0]}</span></td>
-              <td><form action={A.removeLotAction}><Hidden /><input type="hidden" name="lotId" value={l.id} /><button className="btn sec sm" type="submit">Remover</button></form></td></tr>);
+              <td><div className="actions"><details><summary className="btn sec sm">Editar</summary>
+                <form className="stack" action={A.editLotAction} style={{ marginTop: 10, minWidth: 280 }}><Hidden /><input type="hidden" name="lotId" value={l.id} />
+                  <label htmlFor={`le-name-${l.id}`}>Nome<input id={`le-name-${l.id}`} name="name" defaultValue={l.name} required /></label>
+                  <div className="row"><label htmlFor={`le-price-${l.id}`}>Preço (R$)<input id={`le-price-${l.id}`} name="price" inputMode="decimal" defaultValue={(l.price_cents / 100).toFixed(2).replace(".", ",")} required /></label>
+                    <label htmlFor={`le-qty-${l.id}`}>Quantidade<input id={`le-qty-${l.id}`} name="qty" type="number" min={Math.max(1, sold[i]!)} defaultValue={l.quantity} required /></label></div>
+                  <div className="row"><label htmlFor={`le-start-${l.id}`}>Começa em<input id={`le-start-${l.id}`} name="startsAt" type="datetime-local" defaultValue={isoToLocalInput(l.starts_at)} /></label>
+                    <label htmlFor={`le-end-${l.id}`}>Termina em<input id={`le-end-${l.id}`} name="endsAt" type="datetime-local" defaultValue={isoToLocalInput(l.ends_at)} /></label></div>
+                  <p className="muted small" style={{ margin: 0 }}>Quem já comprou mantém o preço pago. A mudança de preço vale só para novas compras.</p>
+                  <div><button className="btn" type="submit">Salvar lote</button></div>
+                </form></details>
+                <form action={A.removeLotAction}><Hidden /><input type="hidden" name="lotId" value={l.id} /><button className="btn sec sm" type="submit">Remover</button></form></div></td></tr>
+            </Fragment>);
           })}</tbody>
         </table></div>
       )}

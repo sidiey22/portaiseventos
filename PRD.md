@@ -368,3 +368,17 @@ Pedido do Gabriel: a aba Eventos do site da igreja (portaiseternos.com.br) mostr
 - O valor entra no painel. O "Arrecadado" mostra a divisão por forma de pagamento, a lista de inscritos mostra a forma e quem registrou, há filtro por forma de pagamento e a exportação ganha as colunas "Forma de pagamento" e "Registrado por".
 - **Cancelamento:** quem pagou presencialmente **não cancela pelo site**; a pessoa fala com o líder. Só o **administrador** cancela, pelo botão "Cancelar e devolver em mãos": a compra é cancelada, o QR deixa de valer na hora, a vaga volta para a fila de espera, e o valor fica registrado como reembolso feito em mãos. Não há chamada ao Mercado Pago.
 - Banco: `orders.payment_method` (`online`, `cash`, `pix_direct`, `card_machine`) e `orders.recorded_by`; função `place_order_onsite` (confere a permissão no banco) e `cancel_self` atualizada. Migração `20261116_inscricao_presencial.sql`.
+
+## 18. Ajustes de 2026-12-09 — NOVO
+
+### 18.1 Texto formatado em "Sobre o evento"
+- A descrição aceita negrito, itálico, sublinhado e tamanho da fonte (pequeno, grande, muito grande), escolhidos com botões no painel.
+- O texto é guardado como marcação simples (ex.: `**negrito**`, `[tam=g]...[/tam]`), não como HTML. A página mostra só essas marcações, sem executar código. Limite: 8.000 caracteres.
+- Linha em branco separa parágrafos.
+- A vitrine pública não recebe a descrição (sem mudança na API).
+
+### 18.2 Edição de lotes
+- Gerente do evento e administrador editam nome, preço, quantidade e datas de início e fim de um lote, pela aba "Lotes e preços".
+- A quantidade não pode ficar abaixo dos ingressos já vendidos.
+- Quem já comprou mantém o preço pago; a mudança de preço vale só para novas compras.
+- Ao salvar, a fila de espera é recalculada, como ao criar um lote.

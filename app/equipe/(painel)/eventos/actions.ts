@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { redirect, unstable_rethrow } from "next/navigation";
-import { getEvent } from "@/lib/events";
+import { getEvent, lotSold } from "@/lib/events";
 import { sendStaffAddedEmail, publicUrl } from "@/lib/mail";
 import { findApprovedPayment, mpEnabled, refundPayment } from "@/lib/mercadopago";
 import { canManage, requireAdmin, requireManager, requireStaff, type Staff } from "@/lib/staff";
@@ -167,6 +167,26 @@ export async function addLotAction(d: FormData): Promise<void> {
   await db().from("lots").insert({ event_id: id, name: txt(d, "name").slice(0, 80), price_cents: price, quantity: qty, starts_at: ls, ends_at: le, position: pos });
   await db().rpc("promote_waitlist", { p_event: id });
   back(id, "precos", { ok: "Lote adicionado." });
+}
+
+export async function editLotAction(d: FormData): Promise<void> {
+  const { id } = await manager(d);
+  const lotId = int(d, "lotId");
+  const price = parseMoneyToCents(txt(d, "price")), qty = int(d, "qty");
+  const ls = txt(d, "startsAt") ? localInputToIso(txt(d, "startsAt")) : null, le = txt(d, "endsAt") ? localInputToIso(txt(d, "endsAt")) : null;
+  if (txt(d, "name").length < 2) back(id, "precos", { erro: "Informe o nome do lote." });
+  if (!price) back(id, "precos", { erro: "Informe um preço válido, por exemplo 90,00." });
+  if (!(qty >= 1)) back(id, "precos", { erro: "Informe a quantidade do lote." });
+  if ((txt(d, "startsAt") && !ls) || (txt(d, "endsAt") && !le) || (ls && le && le <= ls)) back(id, "precos", { erro: "Confira as datas do lote: o fim precisa ser depois do início." });
+  const e = await getEvent(id);
+  const lot = e!.lots.find((l) => l.id === lotId);
+  if (!lot) back(id, "precos", { erro: "Lote não encontrado neste evento." });
+  const sold = await lotSold(lotId);
+  if (qty < sold) back(id, "precos", { erro: `Este lote já tem ${sold} ingressos vendidos; a quantidade não pode ficar abaixo disso.` });
+  const { error } = await db().from("lots").update({ name: txt(d, "name").slice(0, 80), price_cents: price, quantity: qty, starts_at: ls, ends_at: le }).eq("id", lotId).eq("event_id", id);
+  if (error) back(id, "precos", { erro: "Não foi possível salvar o lote." });
+  await db().rpc("promote_waitlist", { p_event: id });
+  back(id, "precos", { ok: "Lote atualizado." });
 }
 
 export async function removeLotAction(d: FormData): Promise<void> {

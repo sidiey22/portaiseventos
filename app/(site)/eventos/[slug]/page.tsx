@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Art } from "@/components/art";
 import { Icon } from "@/components/icons";
+import { Rich } from "@/components/rich";
 import { PlaceMap } from "@/components/map";
 import { availability, bandLabel, expireStale, getPublishedBySlug, refDate } from "@/lib/events";
 import { formatBRL, formatDate, formatDateTime, formatRange } from "@/lib/time";
@@ -33,7 +34,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       </div>
       <div className="ev-layout">
         <div className="ev-main">
-          {e.description && <><h2>Sobre o evento</h2><p className="ev-desc">{e.description}</p></>}
+          {e.description && <><h2>Sobre o evento</h2><div className="ev-desc"><Rich text={e.description} /></div></>}
           {(e.place_lat != null || e.place_address) && <><h2>Local</h2><PlaceMap lat={e.place_lat} lng={e.place_lng} name={e.place_name} /></>}
           {over ? <p className="notice">Este evento já aconteceu.</p> : a.salesOpen ? (
             <div className="reg-box" id="inscricao">
