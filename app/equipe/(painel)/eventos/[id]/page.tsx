@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Art } from "@/components/art";
 import { Icon } from "@/components/icons";
 import { RichEditor } from "@/components/rich-editor";
-import { availability, bandLabel, extraSold, extrasForSale, getEvent, lotSold, refDate, type EventFull } from "@/lib/events";
+import { availability, bandLabel, bannerUrl, extraSold, extrasForSale, getEvent, lotSold, refDate, type EventFull } from "@/lib/events";
 import { applyFilters, answerText, extrasValue, loadRows, rowValue, type Filters, type Row } from "@/lib/report";
 import { requireManager, type Staff } from "@/lib/staff";
 import { db, unwrap } from "@/lib/supabase";
@@ -306,7 +306,7 @@ async function Extras({ e, Hidden }: { e: EventFull; Hidden: () => React.ReactEl
           <thead><tr><th>Item</th><th>Preço</th><th>Vendidos</th><th>Situação</th><th /></tr></thead>
           <tbody>{e.extras.map((x, i) => (
             <Fragment key={x.id}>
-              <tr><td>{x.name}{x.description && <><br /><span className="muted small">{x.description}</span></>}</td><td className="num">{formatBRL(x.price_cents)}</td><td className="num">{sold[i]} / {x.quantity}</td>
+              <tr><td>{x.image_path && /* eslint-disable-next-line @next/next/no-img-element */ <img src={bannerUrl(x.image_path) ?? ""} alt="" width={44} height={44} style={{ objectFit: "cover", borderRadius: 8, marginRight: 10, verticalAlign: "middle" }} />}{x.name}{x.description && <><br /><span className="muted small">{x.description}</span></>}</td><td className="num">{formatBRL(x.price_cents)}</td><td className="num">{sold[i]} / {x.quantity}</td>
                 <td><span className={`badge ${x.active && sold[i]! < x.quantity ? "ok" : ""}`}>{!x.active ? "Desativado" : sold[i]! >= x.quantity ? "Esgotado" : "À venda"}</span></td>
                 <td><div className="actions"><details><summary className="btn sec sm">Editar</summary>
                   <form className="stack" action={A.editExtraAction} style={{ marginTop: 10, minWidth: 280 }}><Hidden /><input type="hidden" name="extraId" value={x.id} />
@@ -314,6 +314,8 @@ async function Extras({ e, Hidden }: { e: EventFull; Hidden: () => React.ReactEl
                     <label htmlFor={`xe-desc-${x.id}`}>Descrição (opcional)<input id={`xe-desc-${x.id}`} name="description" defaultValue={x.description} maxLength={200} /></label>
                     <div className="row"><label htmlFor={`xe-price-${x.id}`}>Preço (R$)<input id={`xe-price-${x.id}`} name="price" inputMode="decimal" defaultValue={(x.price_cents / 100).toFixed(2).replace(".", ",")} required /></label>
                       <label htmlFor={`xe-qty-${x.id}`}>Estoque<input id={`xe-qty-${x.id}`} name="qty" type="number" min={Math.max(1, sold[i]!)} defaultValue={x.quantity} required /></label></div>
+                    <label htmlFor={`xe-img-${x.id}`}>{x.image_path ? "Trocar a foto" : "Foto do item (opcional)"}<input id={`xe-img-${x.id}`} name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+                    {x.image_path && <label className="check"><input type="checkbox" name="removeImage" /> Remover a foto</label>}
                     <label className="check"><input type="checkbox" name="active" defaultChecked={x.active} /> À venda</label>
                     <p className="muted small" style={{ margin: 0 }}>Quem já comprou mantém o preço pago. A mudança vale só para novas compras.</p>
                     <div><button className="btn" type="submit">Salvar item</button></div>
@@ -327,6 +329,7 @@ async function Extras({ e, Hidden }: { e: EventFull; Hidden: () => React.ReactEl
         <Hidden />
         <div className="row"><label htmlFor="x-name">Nome do item<input id="x-name" name="name" placeholder="Copo" required /></label><label htmlFor="x-desc">Descrição (opcional)<input id="x-desc" name="description" maxLength={200} /></label></div>
         <div className="row"><label htmlFor="x-price">Preço (R$)<input id="x-price" name="price" inputMode="decimal" placeholder="25,00" required /></label><label htmlFor="x-qty">Estoque<input id="x-qty" name="qty" type="number" min={1} required /></label></div>
+        <label htmlFor="x-img">Foto do item (JPG, PNG ou WebP até 3 MB, quadrada de preferência)<input id="x-img" name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
         <div><button className="btn" type="submit">Adicionar item</button></div>
       </form>
     </>

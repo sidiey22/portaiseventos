@@ -400,5 +400,6 @@ Produto opcional vendido junto com o ingresso (ex.: um copo na Sede Disparo, out
 - **Painel e exportação:** "Arrecadado" inclui os itens; há contagem de itens entregues; a tabela e o CSV/XLSX têm uma coluna por item ("Sim (entregue)" / "Sim (pendente)") e "Valor dos itens extras".
 - **Email e página da compra:** mostram o item de cada ingresso ("retire no check-in").
 - **Inscrição presencial:** vale também, pelo mesmo caminho da compra.
+- **Foto do item:** cada item pode ter uma foto (JPG, PNG ou WebP até 3 MB), enviada no painel junto com o item. Na compra o item aparece como um cartão grande e destacado, com foto, preço em letras grandes e a caixa "Sim, quero adicionar". Foto guardada no armazenamento público dos banners (pasta `extras/`); coluna `extras.image_path`.
 - **Banco:** tabelas `extras` e `ticket_extras`, coluna `orders.extras_cents`, funções `extra_sold`, `set_extras_delivered`, `checkin_extras`; `price_quote`, `place_order` e `cancel_self` atualizadas. Migração `supabase/migrations/20261210_itens_extras.sql`.
 - **Vitrine pública `/api/public/eventos`:** sem mudança.

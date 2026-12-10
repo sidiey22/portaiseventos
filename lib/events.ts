@@ -44,12 +44,12 @@ export async function extraSold(extraId: number): Promise<number> {
   return Number(unwrap(await db().rpc("extra_sold", { p_extra: extraId })));
 }
 
-export type ExtraForSale = { id: number; name: string; description: string; price: number; left: number };
+export type ExtraForSale = { id: number; name: string; description: string; price: number; left: number; image: string | null };
 
 /** Itens extras ativos do evento, com quantas unidades ainda restam (para a tela de compra). */
 export async function extrasForSale(e: EventFull): Promise<ExtraForSale[]> {
   const active = e.extras.filter((x) => x.active);
-  return Promise.all(active.map(async (x) => ({ id: x.id, name: x.name, description: x.description, price: x.price_cents, left: Math.max(0, x.quantity - (await extraSold(x.id))) })));
+  return Promise.all(active.map(async (x) => ({ id: x.id, name: x.name, description: x.description, price: x.price_cents, image: bannerUrl(x.image_path ?? null), left: Math.max(0, x.quantity - (await extraSold(x.id))) })));
 }
 
 export async function currentLot(eventId: number): Promise<Lot | null> {

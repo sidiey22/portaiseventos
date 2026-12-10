@@ -146,6 +146,8 @@ export async function deleteEventAction(d: FormData): Promise<void> {
     const r = await db().from("events").delete().eq("id", id);
     if (r.error) throw r.error;
     if (e!.banner_path) await db().storage.from("banners").remove([e!.banner_path]);
+    const xs = e!.extras.map((x) => x.image_path).filter((p): p is string => !!p);
+    if (xs.length) await db().storage.from("banners").remove(xs);
   } catch (err) {
     console.error("Apagar evento:", err);
     back(id, "editar", { erro: "Não foi possível apagar o evento agora. Nada de importante foi perdido; tente de novo ou me avise." });
@@ -208,13 +210,27 @@ function extraFields(d: FormData, id: number) {
   return { name, description, price_cents: price, quantity: qty };
 }
 
+/** Valida e envia a foto de um item. Retorna o caminho salvo, ou null se nenhuma foto foi escolhida. */
+async function saveExtraImage(id: number, d: FormData): Promise<string | null> {
+  const file = d.get("image");
+  if (!(file instanceof File) || !file.size) return null;
+  const ext = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as Record<string, string>)[file.type];
+  if (!ext) back(id, "precos", { erro: "Envie uma foto JPG, PNG ou WebP." });
+  if (file.size > 3 * 1024 * 1024) back(id, "precos", { erro: "A foto passa de 3 MB. Diminua e envie de novo." });
+  const path = `extras/${id}/${randomUUID()}.${ext}`;
+  const up = await db().storage.from("banners").upload(path, Buffer.from(await file.arrayBuffer()), { contentType: file.type, upsert: false });
+  if (up.error) back(id, "precos", { erro: "Não foi possível enviar a foto." });
+  return path;
+}
+
 export async function addExtraAction(d: FormData): Promise<void> {
   const { id } = await manager(d);
   const f = extraFields(d, id);
   const e = await getEvent(id);
   const pos = (e!.extras.at(-1)?.position ?? 0) + 1;
-  const { error } = await db().from("extras").insert({ event_id: id, ...f, position: pos });
-  if (error) back(id, "precos", { erro: "Não foi possível salvar o item." });
+  const image = await saveExtraImage(id, d);
+  const { error } = await db().from("extras").insert({ event_id: id, ...f, position: pos, image_path: image });
+  if (error) { if (image) await db().storage.from("banners").remove([image]); back(id, "precos", { erro: "Não foi possível salvar o item." }); }
   back(id, "precos", { ok: "Item adicionado." });
 }
 
@@ -226,8 +242,12 @@ export async function editExtraAction(d: FormData): Promise<void> {
   if (!e!.extras.some((x) => x.id === extraId)) back(id, "precos", { erro: "Item não encontrado neste evento." });
   const sold = await extraSold(extraId);
   if (f.quantity < sold) back(id, "precos", { erro: `Este item já tem ${sold} unidades vendidas; o estoque não pode ficar abaixo disso.` });
-  const { error } = await db().from("extras").update({ ...f, active: d.get("active") === "on" }).eq("id", extraId).eq("event_id", id);
-  if (error) back(id, "precos", { erro: "Não foi possível salvar o item." });
+  const old = e!.extras.find((x) => x.id === extraId)!.image_path;
+  const image = await saveExtraImage(id, d);
+  const image_path = image ?? (d.get("removeImage") === "on" ? null : old);
+  const { error } = await db().from("extras").update({ ...f, active: d.get("active") === "on", image_path }).eq("id", extraId).eq("event_id", id);
+  if (error) { if (image) await db().storage.from("banners").remove([image]); back(id, "precos", { erro: "Não foi possível salvar o item." }); }
+  if (old && old !== image_path) await db().storage.from("banners").remove([old]);
   back(id, "precos", { ok: "Item atualizado." });
 }
 
@@ -236,7 +256,10 @@ export async function removeExtraAction(d: FormData): Promise<void> {
   const extraId = int(d, "extraId");
   const { count } = await db().from("ticket_extras").select("ticket_id", { count: "exact", head: true }).eq("extra_id", extraId);
   if (count) back(id, "precos", { erro: "Este item já foi vendido e não pode ser removido. Desative-o para parar as vendas." });
+  const e = await getEvent(id);
+  const img = e?.extras.find((x) => x.id === extraId)?.image_path;
   await db().from("extras").delete().eq("id", extraId).eq("event_id", id);
+  if (img) await db().storage.from("banners").remove([img]);
   back(id, "precos", { ok: "Item removido." });
 }
 

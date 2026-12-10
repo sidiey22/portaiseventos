@@ -28,7 +28,7 @@ export type Question = { id: number; event_id: number; label: string; type: Ques
 export type Coupon = { id: number; code: string; discount_type: "percent" | "amount"; discount_value: number; valid_until: string | null; max_uses: number | null; event_id: number | null; active: boolean };
 export type Session = { id: number; event_id: number; name: string; starts_at: string };
 /** Item extra vendido junto com o ingresso (copo, camiseta...). Um de cada item por ingresso, com estoque limitado. */
-export type Extra = { id: number; event_id: number; name: string; description: string; price_cents: number; quantity: number; active: boolean; position: number };
+export type Extra = { id: number; event_id: number; name: string; description: string; price_cents: number; quantity: number; active: boolean; position: number; /** Foto do item (caminho no armazenamento público). */ image_path: string | null };
 /** Item extra de um ingresso, com a marcação de entrega feita no check-in. */
 export type TicketExtra = { extra_id: number; price_cents: number; delivered_at: string | null; extras: { name: string } | null };
 

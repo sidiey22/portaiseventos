@@ -5,7 +5,7 @@ import { ONSITE_METHODS, PAYMENT_METHOD, type Question, type Quote } from "@/lib
 import { onsiteOrderAction } from "@/app/equipe/(painel)/eventos/actions";
 import { placeOrderAction, quoteAction } from "./actions";
 
-type Ev = { id: number; kind: "paid" | "free"; questions: Question[]; sessions: { id: number; label: string }[]; combos: { id: number; name: string; count: number; price: number }[]; extras?: { id: number; name: string; description: string; price: number; left: number }[] };
+type Ev = { id: number; kind: "paid" | "free"; questions: Question[]; sessions: { id: number; label: string }[]; combos: { id: number; name: string; count: number; price: number }[]; extras?: { id: number; name: string; description: string; price: number; left: number; image: string | null }[] };
 type P = { name: string; gender: string; birth_date: string; answers: Record<string, unknown>; extras: number[] };
 const brl = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const emptyPerson = (): P => ({ name: "", gender: "", birth_date: "", answers: {}, extras: [] });
@@ -121,15 +121,21 @@ export function Checkout({ event, lotLabel, seatsLeft, onsite = false }: { event
           </div>
           {event.questions.map((q) => <QuestionField key={q.id} q={q} i={i} value={p.answers[q.id]} onChange={(v) => setA(i, q.id, v)} error={errors[`p${i}-q${q.id}`]} />)}
           {extras.length > 0 && (
-            <fieldset className="radio-row extras"><legend>Itens extras (opcional)</legend>
+            <fieldset className="bumps"><legend>Aproveite: leve junto com o ingresso</legend>
               {extras.map((x) => {
                 const taken = people.filter((o) => o.extras.includes(x.id)).length;
                 const checked = p.extras.includes(x.id);
                 const out = !checked && taken >= x.left;
                 return (
-                  <label key={x.id} className={out ? "muted" : undefined}>
-                    <input type="checkbox" checked={checked} disabled={out} onChange={(e) => toggleExtra(i, x.id, e.target.checked)} />{" "}
-                    {x.name} <strong>+ {brl(x.price)}</strong>{x.description && <span className="muted small"> · {x.description}</span>}{x.left <= 5 && <span className="muted small"> · {out ? "esgotado" : `restam ${x.left}`}</span>}
+                  <label key={x.id} className={`bump${checked ? " on" : ""}${out ? " out" : ""}`}>
+                    {x.image && /* eslint-disable-next-line @next/next/no-img-element */ <img className="bump-img" src={x.image} alt={x.name} loading="lazy" />}
+                    <span className="bump-body">
+                      <span className="bump-name">{x.name}</span>
+                      {x.description && <span className="muted small">{x.description}</span>}
+                      <span className="bump-price">+ {brl(x.price)}</span>
+                      {x.left <= 5 && <span className="bump-left">{out ? "Esgotado" : x.left === 1 ? "Resta só 1 unidade" : `Restam só ${x.left} unidades`}</span>}
+                      <span className="bump-check"><input type="checkbox" checked={checked} disabled={out} onChange={(e) => toggleExtra(i, x.id, e.target.checked)} /> {checked ? "Adicionado ao ingresso" : p.name.trim() ? `Sim, quero adicionar para ${p.name.trim().split(" ")[0]}` : "Sim, quero adicionar"}</span>
+                    </span>
                   </label>
                 );
               })}

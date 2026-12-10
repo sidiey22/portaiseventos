@@ -265,3 +265,18 @@ h2 .ico { margin-right: 4px; }
 .scan-meta { margin: 0; font-size: clamp(1rem, 4vw, 1.3rem); font-weight: 600; opacity: .95; }
 .scan-foot { margin: 14px 0 0; font-size: 14px; font-weight: 600; opacity: .9; }
 @media (prefers-reduced-motion: no-preference) { .scan-overlay { animation: scan-in .12s ease-out; } @keyframes scan-in { from { transform: scale(.97); } to { transform: none; } } }
+
+/* Itens extras na compra (order bump): cartão grande, com foto e preço em destaque */
+fieldset.bumps { border: 0; padding: 0; margin: 6px 0 0; display: grid; gap: 10px; min-width: 0; }
+fieldset.bumps legend { font-size: 13px; color: var(--accent); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 0; margin-bottom: 8px; }
+label.bump { display: flex; flex-direction: row; align-items: stretch; gap: 14px; padding: 14px; border: 2px dashed var(--accent); border-radius: 16px; background: var(--proto-bg); cursor: pointer; color: var(--fg); }
+label.bump.on { border-style: solid; }
+label.bump.out { opacity: .6; cursor: not-allowed; }
+.bump-img { width: clamp(96px, 30vw, 160px); aspect-ratio: 1; object-fit: cover; border-radius: 12px; flex: none; background: var(--surface-2); }
+.bump-body { display: flex; flex-direction: column; gap: 4px; justify-content: center; min-width: 0; }
+.bump-name { font-size: 1.15rem; font-weight: 800; }
+.bump-price { font-size: 1.6rem; font-weight: 900; color: var(--accent); line-height: 1.1; }
+.bump-left { font-size: 13px; font-weight: 700; color: var(--bad); }
+.bump-check { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-weight: 700; font-size: 15px; }
+.bump-check input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+@media (max-width: 480px) { label.bump { flex-direction: column; } .bump-img { width: 100%; aspect-ratio: 16 / 10; } }
