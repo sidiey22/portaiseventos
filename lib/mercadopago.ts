@@ -16,12 +16,12 @@ async function mp<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 /** Cria o checkout da compra inteira e devolve o link de pagamento (cartão ou Pix). */
-export async function createCheckout(o: { code: string; eventName: string; ticketCount: number; totalCents: number; buyerEmail: string; buyerName: string; expiresAt: string }): Promise<string> {
+export async function createCheckout(o: { code: string; eventName: string; ticketCount: number; extrasCount?: number; totalCents: number; buyerEmail: string; buyerName: string; expiresAt: string }): Promise<string> {
   const pref = await mp<{ init_point: string; sandbox_init_point?: string }>("/checkout/preferences", {
     method: "POST",
     headers: { "X-Idempotency-Key": `pref-${o.code}-${o.totalCents}` },
     body: JSON.stringify({
-      items: [{ id: o.code, title: `${o.eventName} · ${o.ticketCount} ${o.ticketCount === 1 ? "ingresso" : "ingressos"}`, quantity: 1, unit_price: o.totalCents / 100, currency_id: "BRL" }],
+      items: [{ id: o.code, title: `${o.eventName} · ${o.ticketCount} ${o.ticketCount === 1 ? "ingresso" : "ingressos"}${o.extrasCount ? ` e ${o.extrasCount} ${o.extrasCount === 1 ? "item extra" : "itens extras"}` : ""}`, quantity: 1, unit_price: o.totalCents / 100, currency_id: "BRL" }],
       payer: { email: o.buyerEmail, name: o.buyerName },
       external_reference: o.code,
       notification_url: publicUrl("/api/webhooks/mercadopago"),

@@ -68,13 +68,13 @@ test("limite de tentativas", () => {
 });
 
 test("relatório: filtros e exportação protegida contra fórmulas", () => {
-  const base: Row = { ticketCode: "a", name: "Ana", gender: "F", birth: "2016-05-02", age: 10, bandId: 12, lotId: 1, lotName: "1º lote", comboName: "", price: 3500, couponShare: 0, status: "confirmed", orderCode: "c1", createdAt: "2026-11-01T10:00:00Z", checkins: [], answers: { 1: "sim" }, buyer: { name: "=CMD()", email: "a@x.com", phone: "31999990000", cpf: "52998224725" }, orderTotal: 3500, position: 0, method: "online", recordedBy: "" };
+  const base: Row = { ticketCode: "a", name: "Ana", gender: "F", birth: "2016-05-02", age: 10, bandId: 12, lotId: 1, lotName: "1º lote", comboName: "", price: 3500, couponShare: 0, status: "confirmed", orderCode: "c1", createdAt: "2026-11-01T10:00:00Z", checkins: [], answers: { 1: "sim" }, buyer: { name: "=CMD()", email: "a@x.com", phone: "31999990000", cpf: "52998224725" }, orderTotal: 3500, position: 0, method: "online", recordedBy: "", extras: [] };
   const rows = [base, { ...base, ticketCode: "b", name: "Bruno", gender: "M" as const, bandId: null, checkins: ["2026-11-27"], answers: { 1: "não" }, method: "cash" as const, recordedBy: "Gerente" }];
   assert.equal(applyFilters(rows, { gender: "F" }).length, 1);
   assert.equal(applyFilters(rows, { band: "none" })[0]!.name, "Bruno");
   assert.equal(applyFilters(rows, { ck: "yes" }).length, 1);
   assert.equal(applyFilters(rows, { q: "1", qv: "sim" }).length, 1);
-  const e = { questions: Q.slice(0, 1) } as Parameters<typeof tableRows>[0];
+  const e = { questions: Q.slice(0, 1), extras: [] } as unknown as Parameters<typeof tableRows>[0];
   const t = tableRows(e, rows, false);
   assert.ok(!t[0]!.includes("CPF do comprador"), "gerente não exporta CPF");
   assert.ok(tableRows(e, rows, true)[0]!.includes("CPF do comprador"));

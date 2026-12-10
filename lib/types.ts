@@ -27,6 +27,10 @@ export type QuestionType = "short_text" | "long_text" | "yes_no" | "single_choic
 export type Question = { id: number; event_id: number; label: string; type: QuestionType; required: boolean; options: string[]; position: number };
 export type Coupon = { id: number; code: string; discount_type: "percent" | "amount"; discount_value: number; valid_until: string | null; max_uses: number | null; event_id: number | null; active: boolean };
 export type Session = { id: number; event_id: number; name: string; starts_at: string };
+/** Item extra vendido junto com o ingresso (copo, camiseta...). Um de cada item por ingresso, com estoque limitado. */
+export type Extra = { id: number; event_id: number; name: string; description: string; price_cents: number; quantity: number; active: boolean; position: number };
+/** Item extra de um ingresso, com a marcação de entrega feita no check-in. */
+export type TicketExtra = { extra_id: number; price_cents: number; delivered_at: string | null; extras: { name: string } | null };
 
 export type OrderStatus = "pending" | "confirmed" | "waitlist" | "cancelled" | "expired";
 export type Order = {
@@ -34,6 +38,8 @@ export type Order = {
   buyer_name: string; buyer_email: string; buyer_phone: string; buyer_cpf: string;
   status: OrderStatus; ticket_count: number; requested_coupon: string | null;
   subtotal_cents: number; age_discount_cents: number; combo_discount_cents: number; coupon_discount_cents: number; total_cents: number;
+  /** Parte do total que é de itens extras (já somada em total_cents). */
+  extras_cents: number;
   expires_at: string | null; offered_until: string | null; offer_notified_at: string | null; tickets_emailed_at: string | null;
   created_at: string; confirmed_at: string | null; cancelled_at: string | null;
   payment_method: PaymentMethod; recorded_by: string | null;
@@ -48,8 +54,11 @@ export type Ticket = {
 };
 
 export type Quote = {
-  tickets: { position: number; lot_id: number | null; base: number; age: number; age_band_id: number | null; age_discount: number; price: number; combo_id: number | null }[];
-  subtotal: number; age_discount: number; combo_discount: number; combo_total: number; coupon_id: number | null; coupon_discount: number; total: number;
+  tickets: { position: number; lot_id: number | null; base: number; age: number; age_band_id: number | null; age_discount: number; price: number; combo_id: number | null; extras: { extra_id: number; name: string; price: number }[] }[];
+  subtotal: number; age_discount: number; combo_discount: number; combo_total: number; coupon_id: number | null; coupon_discount: number;
+  extras: { extra_id: number; name: string; quantity: number; unit_price: number; total: number }[]; extras_total: number;
+  /** Total a pagar: ingressos com descontos e cupom, mais os itens extras. */
+  total: number;
 };
 
 export const ORDER_STATUS: Record<OrderStatus, string> = {

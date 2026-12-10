@@ -18,7 +18,7 @@ export async function payAction(data: FormData): Promise<void> {
   const o = r!.order;
   if (mpEnabled()) {
     const e = await getEvent(o.event_id);
-    const url = await createCheckout({ code: o.code, eventName: e!.name, ticketCount: o.ticket_count, totalCents: o.total_cents, buyerEmail: o.buyer_email, buyerName: o.buyer_name, expiresAt: o.expires_at! })
+    const url = await createCheckout({ code: o.code, eventName: e!.name, ticketCount: o.ticket_count, extrasCount: r!.tickets.reduce((a, t) => a + t.ticket_extras.length, 0), totalCents: o.total_cents, buyerEmail: o.buyer_email, buyerName: o.buyer_name, expiresAt: o.expires_at! })
       .catch((err) => { console.error("Mercado Pago:", err); return null; });
     if (!url) back(code, "Não foi possível abrir o pagamento agora. Tente de novo em instantes.");
     redirect(url!);

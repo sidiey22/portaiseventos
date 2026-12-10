@@ -10,18 +10,28 @@ export type Row = {
   status: OrderStatus; orderCode: string; createdAt: string; checkins: string[]; answers: Record<string, unknown>;
   buyer: { name: string; email: string; phone: string; cpf: string }; orderTotal: number; position: number;
   method: PaymentMethod; recordedBy: string;
+  /** Itens extras deste ingresso, com a marcação de entrega. */
+  extras: { id: number; name: string; price: number; delivered: boolean }[];
 };
+
+/** Soma dos itens extras do ingresso (centavos). */
+export const extrasValue = (r: Pick<Row, "extras">) => r.extras.reduce((a, x) => a + x.price, 0);
+/** Valor do ingresso para o painel: preço menos a parte do cupom, mais os itens extras. */
+export const rowValue = (r: Pick<Row, "price" | "couponShare" | "extras">) => r.price - r.couponShare + extrasValue(r);
+/** Valor só dos ingressos, sem os itens extras. */
+export const ticketValue = (r: Pick<Row, "price" | "couponShare">) => r.price - r.couponShare;
 
 export type Filters = { gender?: string; lot?: string; status?: string; pay?: string; band?: string; ck?: string; q?: string; qv?: string };
 
 export async function loadRows(e: EventFull): Promise<Row[]> {
   const data = unwrap(await db().from("tickets")
-    .select("code, name, gender, birth_date, lot_id, combo_id, price_cents, position, orders!inner(code, status, created_at, ticket_count, total_cents, coupon_discount_cents, buyer_name, buyer_email, buyer_phone, buyer_cpf, payment_method, recorder:profiles(name, email)), ticket_answers(question_id, value), checkins(day)")
+    .select("code, name, gender, birth_date, lot_id, combo_id, price_cents, position, orders!inner(code, status, created_at, ticket_count, total_cents, coupon_discount_cents, buyer_name, buyer_email, buyer_phone, buyer_cpf, payment_method, recorder:profiles(name, email)), ticket_answers(question_id, value), checkins(day), ticket_extras(extra_id, price_cents, delivered_at, extras(name))")
     .eq("event_id", e.id).limit(5000)) as unknown as {
       code: string; name: string; gender: "F" | "M"; birth_date: string; lot_id: number | null; combo_id: number | null; price_cents: number; position: number;
       orders: { code: string; status: OrderStatus; created_at: string; ticket_count: number; total_cents: number; coupon_discount_cents: number; buyer_name: string; buyer_email: string; buyer_phone: string; buyer_cpf: string;
         payment_method: PaymentMethod; recorder: { name: string; email: string } | null };
       ticket_answers: { question_id: number; value: unknown }[]; checkins: { day: string }[];
+      ticket_extras: { extra_id: number; price_cents: number; delivered_at: string | null; extras: { name: string } | null }[];
     }[];
   const ref = refDate(e);
   return data.map((t) => {
@@ -36,6 +46,7 @@ export async function loadRows(e: EventFull): Promise<Row[]> {
       buyer: { name: t.orders.buyer_name, email: t.orders.buyer_email, phone: t.orders.buyer_phone, cpf: t.orders.buyer_cpf },
       orderTotal: t.orders.total_cents, position: t.position,
       method: t.orders.payment_method ?? "online", recordedBy: t.orders.recorder ? (t.orders.recorder.name || t.orders.recorder.email) : "",
+      extras: t.ticket_extras.map((x) => ({ id: x.extra_id, name: x.extras?.name ?? "Item", price: x.price_cents, delivered: x.delivered_at !== null })).sort((a, b) => a.id - b.id),
     };
   }).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.position - b.position);
 }
@@ -62,11 +73,11 @@ export function applyFilters(rows: Row[], f: Filters): Row[] {
 
 export function tableRows(e: EventFull, rows: Row[], includeCpf: boolean): string[][] {
   const head = ["Participante", "Gênero", "Data de nascimento", "Idade", "Lote ou combo", "Situação", "Check-ins", ...e.questions.map((q) => q.label),
-    "Comprador", "Email", "Telefone", ...(includeCpf ? ["CPF do comprador"] : []), "Valor do ingresso", "Forma de pagamento", "Registrado por", "Código da compra"];
+    "Comprador", "Email", "Telefone", ...(includeCpf ? ["CPF do comprador"] : []), ...e.extras.map((x) => x.name), "Valor do ingresso", ...(e.extras.length ? ["Valor dos itens extras"] : []), "Forma de pagamento", "Registrado por", "Código da compra"];
   return [head, ...rows.map((r) => [
     r.name, r.gender === "F" ? "Feminino" : "Masculino", r.birth.split("-").reverse().join("/"), r.age == null ? "" : String(r.age),
     r.comboName || r.lotName, ORDER_STATUS[r.status], r.checkins.map(dayLabel).join(" "), ...e.questions.map((q) => answerText(r.answers[String(q.id)])),
-    r.buyer.name, r.buyer.email, r.buyer.phone, ...(includeCpf ? [formatCpf(r.buyer.cpf)] : []), ((r.price - r.couponShare) / 100).toFixed(2).replace(".", ","), PAYMENT_METHOD[r.method], r.recordedBy, r.orderCode,
+    r.buyer.name, r.buyer.email, r.buyer.phone, ...(includeCpf ? [formatCpf(r.buyer.cpf)] : []), ...e.extras.map((x) => { const it = r.extras.find((y) => y.id === x.id); return it ? (it.delivered ? "Sim (entregue)" : "Sim (pendente)") : ""; }), (ticketValue(r) / 100).toFixed(2).replace(".", ","), ...(e.extras.length ? [(extrasValue(r) / 100).toFixed(2).replace(".", ",")] : []), PAYMENT_METHOD[r.method], r.recordedBy, r.orderCode,
   ])];
 }
 

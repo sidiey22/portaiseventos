@@ -6,7 +6,7 @@ import { getEvent } from "@/lib/events";
 import { placeOrder, quote, type ComboPick } from "@/lib/orders";
 import { emailTickets } from "@/lib/notify";
 import { allow, clientIp } from "@/lib/rate-limit";
-import { validateOrder, type Buyer, type FieldErrors, type Person } from "@/lib/validation";
+import { cleanExtras, validateOrder, type Buyer, type FieldErrors, type Person } from "@/lib/validation";
 import type { Quote } from "@/lib/types";
 
 export type CheckoutInput = { eventId: number; sessionId: number | null; people: Person[]; buyer: Buyer; combos: ComboPick[]; coupon: string };
@@ -18,9 +18,9 @@ function cleanCombos(c: ComboPick[]): ComboPick[] {
 }
 
 /** Resumo de preço calculado pelo banco (mesma conta da compra). Datas inválidas são ignoradas no resumo. */
-export async function quoteAction(eventId: number, births: string[], combos: ComboPick[], coupon: string): Promise<QuoteResult> {
+export async function quoteAction(eventId: number, picks: { birth: string; extras: number[] }[], combos: ComboPick[], coupon: string): Promise<QuoteResult> {
   if (!allow(`q:${await clientIp()}`, 120, 60_000)) return { ok: false, error: "Muitas consultas seguidas. Aguarde um instante." };
-  const people = births.slice(0, 20).map((b) => ({ birth_date: /^\d{4}-\d{2}-\d{2}$/.test(b) ? b : "1990-01-01" }));
+  const people = (Array.isArray(picks) ? picks : []).slice(0, 20).map((p) => ({ birth_date: /^\d{4}-\d{2}-\d{2}$/.test(String(p?.birth)) ? String(p.birth) : "1990-01-01", extras: cleanExtras(p?.extras) }));
   if (!people.length) return { ok: false, error: "Escolha pelo menos um ingresso." };
   return quote(Number(eventId), people, cleanCombos(combos), String(coupon || "").slice(0, 30));
 }
@@ -31,7 +31,7 @@ export async function placeOrderAction(input: CheckoutInput): Promise<{ ok: fals
   const e = await getEvent(Number(input.eventId));
   if (!e || e.status !== "published") return { ok: false, message: "As inscrições para este evento não estão abertas." };
   const people = (Array.isArray(input.people) ? input.people : []).slice(0, 21).map((p) => ({
-    name: String(p?.name ?? ""), gender: String(p?.gender ?? ""), birth_date: String(p?.birth_date ?? ""), answers: (p?.answers && typeof p.answers === "object") ? p.answers : {},
+    name: String(p?.name ?? ""), gender: String(p?.gender ?? ""), birth_date: String(p?.birth_date ?? ""), answers: (p?.answers && typeof p.answers === "object") ? p.answers : {}, extras: cleanExtras(p?.extras),
   }));
   const v = validateOrder({ name: String(input.buyer?.name ?? ""), email: String(input.buyer?.email ?? ""), phone: String(input.buyer?.phone ?? ""), cpf: String(input.buyer?.cpf ?? ""), adult: Boolean(input.buyer?.adult) }, people, e.questions);
   if (!v.ok) return { ok: false, errors: v.errors, message: "Confira os campos marcados." };

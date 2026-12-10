@@ -1,18 +1,18 @@
 import { db, unwrap } from "./supabase.ts";
-import type { AgeBand, Combo, EventRow, Lot, Question, Session } from "./types.ts";
+import type { AgeBand, Combo, EventRow, Extra, Lot, Question, Session } from "./types.ts";
 
-export type EventFull = EventRow & { lots: Lot[]; age_bands: AgeBand[]; combos: Combo[]; questions: Question[]; sessions: Session[] };
+export type EventFull = EventRow & { lots: Lot[]; age_bands: AgeBand[]; combos: Combo[]; questions: Question[]; sessions: Session[]; extras: Extra[] };
 
 export async function getEvent(id: number): Promise<EventFull | null> {
   const r = unwrap(await db().from("events")
-    .select("*, lots(*), age_bands(*), combos(*), questions(*), sessions:event_sessions(*)")
+    .select("*, lots(*), age_bands(*), combos(*), questions(*), sessions:event_sessions(*), extras(*)")
     .eq("id", id).maybeSingle()) as EventFull | null;
   return r ? sortEvent(r) : null;
 }
 
 export async function getPublishedBySlug(slug: string): Promise<EventFull | null> {
   const r = unwrap(await db().from("events")
-    .select("*, lots(*), age_bands(*), combos(*), questions(*), sessions:event_sessions(*)")
+    .select("*, lots(*), age_bands(*), combos(*), questions(*), sessions:event_sessions(*), extras(*)")
     .eq("slug", slug).eq("status", "published").maybeSingle()) as EventFull | null;
   return r ? sortEvent(r) : null;
 }
@@ -23,6 +23,7 @@ function sortEvent(e: EventFull): EventFull {
   e.questions.sort((a, b) => a.position - b.position || a.id - b.id);
   e.sessions.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   e.combos.sort((a, b) => a.id - b.id);
+  e.extras.sort((a, b) => a.position - b.position || a.id - b.id);
   return e;
 }
 
@@ -36,6 +37,19 @@ export async function seatsTaken(eventId: number): Promise<number> {
 
 export async function lotSold(lotId: number): Promise<number> {
   return Number(unwrap(await db().rpc("lot_sold", { p_lot: lotId })));
+}
+
+/** Unidades de um item extra que já estão com compras que seguram vaga (confirmadas ou aguardando pagamento). */
+export async function extraSold(extraId: number): Promise<number> {
+  return Number(unwrap(await db().rpc("extra_sold", { p_extra: extraId })));
+}
+
+export type ExtraForSale = { id: number; name: string; description: string; price: number; left: number };
+
+/** Itens extras ativos do evento, com quantas unidades ainda restam (para a tela de compra). */
+export async function extrasForSale(e: EventFull): Promise<ExtraForSale[]> {
+  const active = e.extras.filter((x) => x.active);
+  return Promise.all(active.map(async (x) => ({ id: x.id, name: x.name, description: x.description, price: x.price_cents, left: Math.max(0, x.quantity - (await extraSold(x.id))) })));
 }
 
 export async function currentLot(eventId: number): Promise<Lot | null> {

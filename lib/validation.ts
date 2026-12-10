@@ -3,7 +3,13 @@ import { ageOn } from "./time.ts";
 import type { Question } from "./types.ts";
 
 export type FieldErrors = Record<string, string>;
-export type Person = { name: string; gender: string; birth_date: string; answers: Record<string, unknown> };
+export type Person = { name: string; gender: string; birth_date: string; answers: Record<string, unknown>; /** Itens extras escolhidos para este ingresso (ids). */ extras?: number[] };
+
+/** Ids de itens extras: só inteiros positivos, sem repetir. O banco confere se pertencem ao evento e se há estoque. */
+export function cleanExtras(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  return [...new Set(raw.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 20);
+}
 export type Buyer = { name: string; email: string; phone: string; cpf: string; adult: boolean };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -45,7 +51,7 @@ export function validateOrder(buyer: Buyer, people: Person[], questions: Questio
       if (v === null) { if (q.required) e[`${k}q${q.id}`] = "Responda esta pergunta."; }
       else answers[String(q.id)] = v;
     }
-    return { name: p.name.trim().replace(/\s+/g, " "), gender: p.gender, birth_date: p.birth_date, answers };
+    return { name: p.name.trim().replace(/\s+/g, " "), gender: p.gender, birth_date: p.birth_date, answers, extras: cleanExtras(p.extras) };
   });
   if (!fullName(buyer.name)) e["b-name"] = "Informe o nome completo.";
   if (!isEmail(buyer.email)) e["b-email"] = "Informe um email válido.";

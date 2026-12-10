@@ -24,7 +24,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const now = Date.now();
   // Pagamento presencial (dinheiro, Pix direto, maquininha) não cancela pelo site: só o líder/administrador.
   const canCancel = o.status === "confirmed" && o.payment_method === "online" && o.confirmed_at && new Date(o.confirmed_at).getTime() + 7 * 86_400_000 > now
-    && new Date(e.starts_at).getTime() > now && !tickets.some((t) => t.checkins.length);
+    && new Date(e.starts_at).getTime() > now && !tickets.some((t) => t.checkins.length || t.ticket_extras.some((x) => x.delivered_at));
   const badge = o.status === "confirmed" ? "ok" : o.status === "cancelled" || o.status === "expired" ? "bad" : "warn";
   const canSimulate = !mpEnabled() && process.env.NODE_ENV !== "production";
 
@@ -45,7 +45,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             {tickets.map((t, i) => (
               <figure className="qr-card" key={t.id}>
                 <div className="qr">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={qrs[i]} alt={`QR code de ${t.name}`} width={170} height={170} /></div>
-                <figcaption><strong>{t.name}</strong><span className="muted small">Ingresso {i + 1} de {tickets.length}{t.checkins.map((c) => ` · entrou em ${dayLabel(c.day)}`).join("")}</span></figcaption>
+                <figcaption><strong>{t.name}</strong><span className="muted small">Ingresso {i + 1} de {tickets.length}{t.checkins.map((c) => ` · entrou em ${dayLabel(c.day)}`).join("")}</span>
+                  {t.ticket_extras.length > 0 && <span className="small"><strong>Item extra:</strong> {[...t.ticket_extras].sort((a, b) => a.extra_id - b.extra_id).map((x) => `${x.extras?.name ?? "Item"}${x.delivered_at ? " (entregue)" : ""}`).join(", ")}{t.ticket_extras.some((x) => !x.delivered_at) && <span className="muted"> · retire no check-in</span>}</span>}</figcaption>
               </figure>
             ))}
           </div>
@@ -88,13 +89,14 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   );
 }
 
-function Breakdown({ o }: { o: { ticket_count: number; subtotal_cents: number; age_discount_cents: number; combo_discount_cents: number; coupon_discount_cents: number; total_cents: number } }) {
+function Breakdown({ o }: { o: { ticket_count: number; subtotal_cents: number; age_discount_cents: number; combo_discount_cents: number; coupon_discount_cents: number; extras_cents: number; total_cents: number } }) {
   return (
     <div className="sum-box">
       <div className="sum-line"><span>{o.ticket_count} {o.ticket_count === 1 ? "ingresso" : "ingressos"}</span><span>{formatBRL(o.subtotal_cents)}</span></div>
       {o.age_discount_cents > 0 && <div className="sum-line disc"><span>Desconto por idade</span><span>− {formatBRL(o.age_discount_cents)}</span></div>}
       {o.combo_discount_cents !== 0 && <div className="sum-line disc"><span>Combo</span><span>{o.combo_discount_cents > 0 ? `− ${formatBRL(o.combo_discount_cents)}` : `+ ${formatBRL(-o.combo_discount_cents)}`}</span></div>}
       {o.coupon_discount_cents > 0 && <div className="sum-line disc"><span>Cupom</span><span>− {formatBRL(o.coupon_discount_cents)}</span></div>}
+      {o.extras_cents > 0 && <div className="sum-line"><span>Itens extras</span><span>{formatBRL(o.extras_cents)}</span></div>}
       <div className="sum-line total"><span>Total</span><span>{formatBRL(o.total_cents)}</span></div>
     </div>
   );

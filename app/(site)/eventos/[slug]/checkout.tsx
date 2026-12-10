@@ -5,10 +5,10 @@ import { ONSITE_METHODS, PAYMENT_METHOD, type Question, type Quote } from "@/lib
 import { onsiteOrderAction } from "@/app/equipe/(painel)/eventos/actions";
 import { placeOrderAction, quoteAction } from "./actions";
 
-type Ev = { id: number; kind: "paid" | "free"; questions: Question[]; sessions: { id: number; label: string }[]; combos: { id: number; name: string; count: number; price: number }[] };
-type P = { name: string; gender: string; birth_date: string; answers: Record<string, unknown> };
+type Ev = { id: number; kind: "paid" | "free"; questions: Question[]; sessions: { id: number; label: string }[]; combos: { id: number; name: string; count: number; price: number }[]; extras?: { id: number; name: string; description: string; price: number; left: number }[] };
+type P = { name: string; gender: string; birth_date: string; answers: Record<string, unknown>; extras: number[] };
 const brl = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const emptyPerson = (): P => ({ name: "", gender: "", birth_date: "", answers: {} });
+const emptyPerson = (): P => ({ name: "", gender: "", birth_date: "", answers: {}, extras: [] });
 
 /**
  * Formulário de compra. Com `onsite`, vira a inscrição presencial da equipe: mesmo preço e mesmas validações,
@@ -36,24 +36,28 @@ export function Checkout({ event, lotLabel, seatsLeft, onsite = false }: { event
   }, [n]);
 
   const comboPicks = useMemo(() => wait ? [] : event.combos.filter((c) => (combos[c.id] ?? 0) > 0).map((c) => ({ combo_id: c.id, quantity: combos[c.id]! })), [combos, event.combos, wait]);
-  const births = people.map((p) => p.birth_date).join("|");
+  const extras = wait ? [] : (event.extras ?? []);
+  const picks = useMemo(() => people.map((p) => ({ birth: p.birth_date, extras: p.extras })), [people]);
+  const picksKey = JSON.stringify(picks);
+  const hasExtras = people.some((p) => p.extras.length > 0);
   useEffect(() => {
-    if (wait || event.kind === "free" || n < 1 || n > 20) { setQ(null); return; }
+    if (wait || (event.kind === "free" && !hasExtras) || n < 1 || n > 20) { setQ(null); return; }
     const t = setTimeout(async () => {
-      const r = await quoteAction(event.id, births.split("|"), comboPicks, couponApplied);
+      const r = await quoteAction(event.id, JSON.parse(picksKey), comboPicks, couponApplied);
       if (r.ok) { setQ(r.quote); setQErr(""); } else { setQ(null); setQErr(r.error); }
     }, 350);
     return () => clearTimeout(t);
-  }, [births, comboPicks, couponApplied, event.id, event.kind, n, wait]);
+  }, [picksKey, hasExtras, comboPicks, couponApplied, event.id, event.kind, n, wait]);
 
   const setP = (i: number, patch: Partial<P>) => setPeople((l) => l.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   const setA = (i: number, qid: number, v: unknown) => setPeople((l) => l.map((p, j) => (j === i ? { ...p, answers: { ...p.answers, [qid]: v } } : p)));
+  const toggleExtra = (i: number, id: number, on: boolean) => setPeople((l) => l.map((p, j) => (j === i ? { ...p, extras: on ? [...p.extras.filter((x) => x !== id), id] : p.extras.filter((x) => x !== id) } : p)));
   const err = (k: string) => errors[k] ? <span className="err">{errors[k]}</span> : null;
 
   const applyCoupon = () => start(async () => {
     const code = coupon.trim();
     if (!code) { setCouponApplied(""); setErrors((e) => { const x = { ...e }; delete x.coupon; return x; }); return; }
-    const r = await quoteAction(event.id, people.map((p) => p.birth_date), comboPicks, code);
+    const r = await quoteAction(event.id, picks, comboPicks, code);
     if (r.ok) { setCouponApplied(code); setQ(r.quote); setErrors((e) => { const x = { ...e }; delete x.coupon; return x; }); }
     else setErrors((e) => ({ ...e, coupon: r.error }));
   });
@@ -116,6 +120,22 @@ export function Checkout({ event, lotLabel, seatsLeft, onsite = false }: { event
             <label htmlFor={`p${i}-birth`}>Data de nascimento<input id={`p${i}-birth`} type="date" value={p.birth_date} onChange={(e) => setP(i, { birth_date: e.target.value })} />{err(`p${i}-birth`)}</label>
           </div>
           {event.questions.map((q) => <QuestionField key={q.id} q={q} i={i} value={p.answers[q.id]} onChange={(v) => setA(i, q.id, v)} error={errors[`p${i}-q${q.id}`]} />)}
+          {extras.length > 0 && (
+            <fieldset className="radio-row extras"><legend>Itens extras (opcional)</legend>
+              {extras.map((x) => {
+                const taken = people.filter((o) => o.extras.includes(x.id)).length;
+                const checked = p.extras.includes(x.id);
+                const out = !checked && taken >= x.left;
+                return (
+                  <label key={x.id} className={out ? "muted" : undefined}>
+                    <input type="checkbox" checked={checked} disabled={out} onChange={(e) => toggleExtra(i, x.id, e.target.checked)} />{" "}
+                    {x.name} <strong>+ {brl(x.price)}</strong>{x.description && <span className="muted small"> · {x.description}</span>}{x.left <= 5 && <span className="muted small"> · {out ? "esgotado" : `restam ${x.left}`}</span>}
+                  </label>
+                );
+              })}
+              <span className="muted small">Retire no check-in do evento.</span>
+            </fieldset>
+          )}
         </fieldset>
       ))}
 
@@ -156,18 +176,19 @@ export function Checkout({ event, lotLabel, seatsLeft, onsite = false }: { event
 
       <div className="sum-box" aria-live="polite">
         {wait ? <div className="sum-line"><span>{n} {n === 1 ? "participante" : "participantes"} na fila</span><span>Valor calculado quando você for chamado</span></div>
-          : event.kind === "free" ? <div className="sum-line total"><span>{n} {n === 1 ? "inscrição" : "inscrições"}</span><span>Gratuito</span></div>
+          : event.kind === "free" && !hasExtras ? <div className="sum-line total"><span>{n} {n === 1 ? "inscrição" : "inscrições"}</span><span>Gratuito</span></div>
           : q ? <>
               <p className="eyebrow" style={{ margin: "0 0 8px" }}>Resumo</p>
-              <div className="sum-line"><span>{n} {n === 1 ? "ingresso" : "ingressos"} · {lotLabel}</span><span>{brl(q.subtotal)}</span></div>
+              <div className="sum-line"><span>{n} {n === 1 ? "ingresso" : "ingressos"}{event.kind === "paid" ? ` · ${lotLabel}` : ""}</span><span>{brl(q.subtotal)}</span></div>
               {q.age_discount > 0 && <div className="sum-line disc"><span>Desconto por idade</span><span>− {brl(q.age_discount)}</span></div>}
               {q.combo_total > 0 && <div className="sum-line disc"><span>Combo</span><span>{q.combo_discount >= 0 ? `− ${brl(q.combo_discount)}` : `+ ${brl(-q.combo_discount)}`}</span></div>}
               {q.coupon_discount > 0 && <div className="sum-line disc"><span>Cupom</span><span>− {brl(q.coupon_discount)}</span></div>}
+              {q.extras.map((x) => <div className="sum-line" key={x.extra_id}><span>{x.name} × {x.quantity}</span><span>{brl(x.total)}</span></div>)}
               <div className="sum-line total"><span>Total</span><span>{brl(q.total)}</span></div>
             </> : <p className="muted small" style={{ margin: 0 }}>{qErr || "Calculando…"}</p>}
       </div>
       <button className="btn" type="submit" style={{ width: "100%", marginTop: 14 }} disabled={pending || n < 1 || n > 20 || (!wait && n > seatsLeft)}>
-        {pending ? "Enviando…" : onsite ? (q ? `Confirmar inscrição · ${brl(q.total)} recebido` : "Confirmar inscrição") : wait ? "Entrar na fila de espera" : event.kind === "free" ? "Confirmar inscrição" : "Ir para o pagamento"}
+        {pending ? "Enviando…" : onsite ? (q ? `Confirmar inscrição · ${brl(q.total)} recebido` : "Confirmar inscrição") : wait ? "Entrar na fila de espera" : event.kind === "free" && !hasExtras ? "Confirmar inscrição" : "Ir para o pagamento"}
       </button>
     </form>
   );

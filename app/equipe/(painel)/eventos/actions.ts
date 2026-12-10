@@ -2,13 +2,13 @@
 
 import { randomUUID } from "node:crypto";
 import { redirect, unstable_rethrow } from "next/navigation";
-import { getEvent, lotSold } from "@/lib/events";
+import { extraSold, getEvent, lotSold } from "@/lib/events";
 import { sendStaffAddedEmail, publicUrl } from "@/lib/mail";
 import { findApprovedPayment, mpEnabled, refundPayment } from "@/lib/mercadopago";
 import { canManage, requireAdmin, requireManager, requireStaff, type Staff } from "@/lib/staff";
 import { db, unwrap } from "@/lib/supabase";
 import { localInputToIso } from "@/lib/time";
-import { isEmail, parseMoneyToCents, slugify } from "@/lib/validation";
+import { cleanExtras, isEmail, parseMoneyToCents, slugify } from "@/lib/validation";
 import { friendlyError } from "@/lib/errors";
 import { allow } from "@/lib/rate-limit";
 import { parseCoordinateFields, resolveShortLink, type PairResult } from "@/lib/coords";
@@ -198,6 +198,48 @@ export async function removeLotAction(d: FormData): Promise<void> {
   back(id, "precos", { ok: "Lote removido." });
 }
 
+/** Itens extras (copo, camiseta...) vendidos junto com o ingresso. Administrador e gerente do evento, como nos lotes. */
+function extraFields(d: FormData, id: number) {
+  const name = txt(d, "name").slice(0, 80), description = txt(d, "description").slice(0, 200);
+  const price = parseMoneyToCents(txt(d, "price")), qty = int(d, "qty");
+  if (name.length < 2) back(id, "precos", { erro: "Informe o nome do item." });
+  if (!price) back(id, "precos", { erro: "Informe um preço válido, por exemplo 25,00." });
+  if (!(qty >= 1)) back(id, "precos", { erro: "Informe a quantidade em estoque." });
+  return { name, description, price_cents: price, quantity: qty };
+}
+
+export async function addExtraAction(d: FormData): Promise<void> {
+  const { id } = await manager(d);
+  const f = extraFields(d, id);
+  const e = await getEvent(id);
+  const pos = (e!.extras.at(-1)?.position ?? 0) + 1;
+  const { error } = await db().from("extras").insert({ event_id: id, ...f, position: pos });
+  if (error) back(id, "precos", { erro: "Não foi possível salvar o item." });
+  back(id, "precos", { ok: "Item adicionado." });
+}
+
+export async function editExtraAction(d: FormData): Promise<void> {
+  const { id } = await manager(d);
+  const extraId = int(d, "extraId");
+  const f = extraFields(d, id);
+  const e = await getEvent(id);
+  if (!e!.extras.some((x) => x.id === extraId)) back(id, "precos", { erro: "Item não encontrado neste evento." });
+  const sold = await extraSold(extraId);
+  if (f.quantity < sold) back(id, "precos", { erro: `Este item já tem ${sold} unidades vendidas; o estoque não pode ficar abaixo disso.` });
+  const { error } = await db().from("extras").update({ ...f, active: d.get("active") === "on" }).eq("id", extraId).eq("event_id", id);
+  if (error) back(id, "precos", { erro: "Não foi possível salvar o item." });
+  back(id, "precos", { ok: "Item atualizado." });
+}
+
+export async function removeExtraAction(d: FormData): Promise<void> {
+  const { id } = await manager(d);
+  const extraId = int(d, "extraId");
+  const { count } = await db().from("ticket_extras").select("ticket_id", { count: "exact", head: true }).eq("extra_id", extraId);
+  if (count) back(id, "precos", { erro: "Este item já foi vendido e não pode ser removido. Desative-o para parar as vendas." });
+  await db().from("extras").delete().eq("id", extraId).eq("event_id", id);
+  back(id, "precos", { ok: "Item removido." });
+}
+
 export async function setAgeRefAction(d: FormData): Promise<void> {
   await requireAdmin();
   const id = int(d, "eventId"), ref = txt(d, "ref");
@@ -357,7 +399,7 @@ export async function onsiteOrderAction(input: OnsiteInput): Promise<{ ok: false
   if (!e || e.kind !== "paid") return { ok: false, message: "A inscrição presencial é só para eventos pagos." };
   if (e.status !== "published") return { ok: false, message: "O evento precisa estar publicado para receber inscrições." };
   const people = (Array.isArray(input.people) ? input.people : []).slice(0, 21).map((p) => ({
-    name: String(p?.name ?? ""), gender: String(p?.gender ?? ""), birth_date: String(p?.birth_date ?? ""), answers: (p?.answers && typeof p.answers === "object") ? p.answers : {},
+    name: String(p?.name ?? ""), gender: String(p?.gender ?? ""), birth_date: String(p?.birth_date ?? ""), answers: (p?.answers && typeof p.answers === "object") ? p.answers : {}, extras: cleanExtras(p?.extras),
   }));
   const v = validateOrder({ name: String(input.buyer?.name ?? ""), email: String(input.buyer?.email ?? ""), phone: String(input.buyer?.phone ?? ""), cpf: String(input.buyer?.cpf ?? ""), adult: Boolean(input.buyer?.adult) }, people, e.questions);
   if (!v.ok) return { ok: false, errors: v.errors, message: "Confira os campos marcados." };

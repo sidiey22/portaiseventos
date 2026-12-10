@@ -4,7 +4,7 @@ import jsQR from "jsqr";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
-import { checkInAction, type CheckinResult, type CheckinStatus } from "./actions";
+import { checkInAction, deliverExtrasAction, type CheckinResult, type CheckinStatus } from "./actions";
 
 /** Cada resultado vira uma de três faixas: verde (entrou), amarelo (atenção) ou vermelho (não liberar). */
 type Tone = "ok" | "warn" | "err";
@@ -47,19 +47,23 @@ export function Scanner({ eventId, initialToday }: { eventId: number; initialTod
   const lastSeen = useRef(Date.now());
   const audio = useRef<AudioContext | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hold = useRef(false); // com item para entregar, a leitura pausa até a pessoa responder
+  const [delivering, setDelivering] = useState(false);
+  const [deliverErr, setDeliverErr] = useState("");
   const router = useRouter();
 
   useEffect(() => { setToday((n) => Math.max(n, initialToday)); }, [initialToday]);
 
-  const dismiss = useCallback(() => { if (timer.current) clearTimeout(timer.current); timer.current = null; setResult(null); }, []);
+  const dismiss = useCallback(() => { if (timer.current) clearTimeout(timer.current); timer.current = null; hold.current = false; setDeliverErr(""); setResult(null); }, []);
   const show = useCallback((r: CheckinResult) => {
     const tone = TONE[r.status];
-    setResult(r);
+    setDeliverErr(""); setResult(r);
     if (typeof r.today === "number") setToday(r.today);
     beep(audio.current, tone);
     try { navigator.vibrate?.(VIBRATE[tone]); } catch { /* aparelho sem vibração */ }
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setResult(null), SHOW_MS[tone]);
+    hold.current = (r.status === "ok" || r.status === "already") && !!r.extras?.some((x) => !x.delivered);
+    if (!hold.current) timer.current = setTimeout(() => setResult(null), SHOW_MS[tone]);
   }, []);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
@@ -78,7 +82,7 @@ export function Scanner({ eventId, initialToday }: { eventId: number; initialTod
         const loop = async () => {
           if (stop || !video.current || !ctx) return;
           const v = video.current;
-          if (!busy && v.readyState === v.HAVE_ENOUGH_DATA) {
+          if (!busy && !hold.current && v.readyState === v.HAVE_ENOUGH_DATA) {
             canvas.width = v.videoWidth; canvas.height = v.videoHeight;
             ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
             const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -115,6 +119,22 @@ export function Scanner({ eventId, initialToday }: { eventId: number; initialTod
     setOn(!on);
   };
 
+  const deliver = async (value: boolean) => {
+    if (!result?.ticketCode || delivering) return;
+    setDelivering(true); setDeliverErr("");
+    try {
+      const r = await deliverExtrasAction(eventId, result.ticketCode, value);
+      if (r.ok && r.extras) {
+        const done = r.extras.every((x) => x.delivered);
+        setResult({ ...result, extras: r.extras });
+        hold.current = !done;
+        if (timer.current) clearTimeout(timer.current);
+        if (done) timer.current = setTimeout(() => { hold.current = false; setResult(null); }, 2500);
+      } else setDeliverErr(r.message);
+    } catch { setDeliverErr("Sem conexão com o servidor. Tente de novo."); }
+    setDelivering(false);
+  };
+  const pendingItems = !!result?.extras?.some((x) => !x.delivered);
   const tone = result ? TONE[result.status] : null;
   return (
     <div className="stack">
@@ -126,7 +146,7 @@ export function Scanner({ eventId, initialToday }: { eventId: number; initialTod
       {on && hint && !result && <div className="notice" role="status">Não está lendo? Aproxime a câmera, peça para aumentar o brilho da tela do celular da pessoa ou use a busca por nome.</div>}
       {camError && <p className="err">{camError}</p>}
       {result && tone && (
-        <div className={`scan-overlay ${tone}`} role="alert" aria-live="assertive" onClick={dismiss}>
+        <div className={`scan-overlay ${tone}`} role="alert" aria-live="assertive" onClick={pendingItems ? undefined : dismiss}>
           <div className="scan-card">
             <Icon name={tone === "ok" ? "check" : tone === "warn" ? "alert" : "xcircle"} />
             <p className="scan-title">{result.title}</p>
@@ -135,7 +155,16 @@ export function Scanner({ eventId, initialToday }: { eventId: number; initialTod
             {result.eventName && <p className="scan-meta">{result.eventName}</p>}
             {result.status === "ok" && <p className="scan-meta">Dia {result.dayText} · {result.time}</p>}
             {result.status === "already" && <p className="scan-meta">{result.firstTime ? `Primeiro check-in hoje às ${result.firstTime}` : "Já registrado hoje"}</p>}
-            <p className="scan-foot">{today} {today === 1 ? "check-in feito hoje" : "check-ins feitos hoje"} · toque para fechar</p>
+            {result.extras && result.extras.length > 0 && (
+              <div className="scan-items">
+                <p className="scan-meta"><strong>{pendingItems ? "Entregar agora:" : "Itens entregues:"}</strong> {result.extras.map((x) => `${x.name}${x.delivered ? " ✓" : ""}`).join(", ")}</p>
+                {pendingItems ? <button type="button" className="btn" disabled={delivering} onClick={(ev) => { ev.stopPropagation(); void deliver(true); }}>{delivering ? "Salvando…" : "Marcar como entregue"}</button>
+                  : <button type="button" className="btn sec sm" disabled={delivering} onClick={(ev) => { ev.stopPropagation(); void deliver(false); }}>Desfazer entrega</button>}
+                {pendingItems && <button type="button" className="btn sec sm" onClick={(ev) => { ev.stopPropagation(); dismiss(); }}>Fechar sem entregar</button>}
+              </div>
+            )}
+            {deliverErr && <p className="scan-msg">{deliverErr}</p>}
+            <p className="scan-foot">{today} {today === 1 ? "check-in feito hoje" : "check-ins feitos hoje"}{pendingItems ? "" : " · toque para fechar"}</p>
           </div>
         </div>
       )}

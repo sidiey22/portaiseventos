@@ -1,12 +1,12 @@
 import { db, unwrap } from "./supabase.ts";
 import { friendlyError } from "./errors.ts";
-import type { Order, Quote, Ticket } from "./types.ts";
+import type { Order, Quote, Ticket, TicketExtra } from "./types.ts";
 import type { Buyer, Person } from "./validation.ts";
 
 export type ComboPick = { combo_id: number; quantity: number };
 
 /** Preço calculado pelo banco (a mesma conta usada na compra). */
-export async function quote(eventId: number, people: { birth_date: string }[], combos: ComboPick[], coupon: string):
+export async function quote(eventId: number, people: { birth_date: string; extras?: number[] }[], combos: ComboPick[], coupon: string):
   Promise<{ ok: true; quote: Quote } | { ok: false; error: string; field?: "coupon" }> {
   const { data, error } = await db().rpc("price_quote", { p_event: eventId, p_people: people, p_combos: combos, p_coupon: coupon || null });
   if (error) return { ok: false, error: friendlyError(error.message), field: /coupon/.test(error.message) ? "coupon" : undefined };
@@ -40,11 +40,11 @@ export async function placeOrderOnsite(userId: string, eventId: number, sessionI
   return { ok: true, order: r.order, tickets: r.tickets };
 }
 
-export async function getOrder(code: string): Promise<{ order: Order; tickets: (Ticket & { checkins: { day: string }[] })[] } | null> {
+export async function getOrder(code: string): Promise<{ order: Order; tickets: (Ticket & { checkins: { day: string }[]; ticket_extras: TicketExtra[] })[] } | null> {
   if (!/^[A-Za-z0-9_-]{10,40}$/.test(code)) return null;
   const order = unwrap(await db().from("orders").select("*").eq("code", code).maybeSingle()) as Order | null;
   if (!order) return null;
-  const tickets = unwrap(await db().from("tickets").select("*, checkins(day)").eq("order_id", order.id).order("position")) as (Ticket & { checkins: { day: string }[] })[];
+  const tickets = unwrap(await db().from("tickets").select("*, checkins(day), ticket_extras(extra_id, price_cents, delivered_at, extras(name))").eq("order_id", order.id).order("position")) as (Ticket & { checkins: { day: string }[]; ticket_extras: TicketExtra[] })[];
   return { order, tickets };
 }
 

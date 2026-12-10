@@ -382,3 +382,23 @@ Pedido do Gabriel: a aba Eventos do site da igreja (portaiseternos.com.br) mostr
 - A quantidade não pode ficar abaixo dos ingressos já vendidos.
 - Quem já comprou mantém o preço pago; a mudança de preço vale só para novas compras.
 - Ao salvar, a fila de espera é recalculada, como ao criar um lote.
+
+## 19. Itens extras (order bump) — 2026-12-10 — NOVO
+
+Produto opcional vendido junto com o ingresso (ex.: um copo na Sede Disparo, outro item em um retiro). O comprador paga ingresso + item.
+
+- **Cadastro:** administrador e gerente do evento criam, editam, desativam e removem itens na aba "Lotes e preços" (seção "Itens extras"): nome, descrição opcional, preço e estoque. Um evento pode ter vários itens. Item já vendido não é removido (só desativado). O estoque não pode ficar abaixo do já vendido.
+- **Compra:** em cada participante há uma caixa por item ("Copo + R$ 25,00"). Um de cada item por ingresso (sem quantidade). Funciona em evento pago e gratuito (no gratuito, só o valor dos itens é cobrado, pelo Mercado Pago).
+- **Preço:** o item custa o preço cadastrado, sem desconto de idade, combo ou cupom. Total = ingressos (com descontos e cupom) + itens. O resumo e o painel mostram os itens separados.
+- **Estoque:** limitado. Compras confirmadas ou aguardando pagamento (dentro dos 10 minutos) seguram o estoque; compra expirada ou cancelada devolve. A conferência é feita no banco, junto com a vaga.
+- **Fila de espera:** não aceita itens extras (se as vagas acabarem durante a compra, a pessoa desmarca os itens para entrar na fila).
+- **Preço pago:** quem já comprou mantém o preço pago; mudar o preço vale só para novas compras.
+- **Pagamento e reembolso:** sem mudança de regra. O valor enviado ao Mercado Pago é o total (que já inclui os itens); o reembolso continua total. Só o título do checkout passa a citar os itens.
+- **Cancelamento pela pessoa:** em até 7 dias, como antes, mas não depois que algum item tiver sido entregue.
+- **Entrega:** marcada no check-in. No celular, ao ler um QR code de ingresso com item, a tela fica aberta com "Marcar como entregue" (e "Desfazer entrega"). Na busca por nome há o mesmo botão. A entrega não depende do dia do check-in.
+- **Credenciamento:** vê só o nome do item e se foi entregue; nunca preços ou valores.
+- **Painel e exportação:** "Arrecadado" inclui os itens; há contagem de itens entregues; a tabela e o CSV/XLSX têm uma coluna por item ("Sim (entregue)" / "Sim (pendente)") e "Valor dos itens extras".
+- **Email e página da compra:** mostram o item de cada ingresso ("retire no check-in").
+- **Inscrição presencial:** vale também, pelo mesmo caminho da compra.
+- **Banco:** tabelas `extras` e `ticket_extras`, coluna `orders.extras_cents`, funções `extra_sold`, `set_extras_delivered`, `checkin_extras`; `price_quote`, `place_order` e `cancel_self` atualizadas. Migração `supabase/migrations/20261210_itens_extras.sql`.
+- **Vitrine pública `/api/public/eventos`:** sem mudança.

@@ -11,7 +11,8 @@ export async function emailTickets(orderId: number): Promise<void> {
   if (!claimed?.length) return;
   try {
     const e = unwrap(await db().from("events").select("*").eq("id", o.event_id).single()) as EventRow;
-    const tickets = unwrap(await db().from("tickets").select("code, name").eq("order_id", o.id).order("position")) as { code: string; name: string }[];
+    const rows = unwrap(await db().from("tickets").select("code, name, ticket_extras(extra_id, extras(name))").eq("order_id", o.id).order("position")) as unknown as { code: string; name: string; ticket_extras: { extra_id: number; extras: { name: string } | null }[] }[];
+    const tickets = rows.map((t) => ({ code: t.code, name: t.name, extras: [...t.ticket_extras].sort((a, b) => a.extra_id - b.extra_id).map((x) => x.extras?.name ?? "Item") }));
     let banner: { content: Buffer; contentType: string } | null = null;
     if (e.banner_path) {
       const dl = await db().storage.from("banners").download(e.banner_path); // sem banner, o email usa a arte automática

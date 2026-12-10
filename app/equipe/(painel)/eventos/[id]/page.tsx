@@ -4,8 +4,8 @@ import { notFound } from "next/navigation";
 import { Art } from "@/components/art";
 import { Icon } from "@/components/icons";
 import { RichEditor } from "@/components/rich-editor";
-import { availability, bandLabel, getEvent, lotSold, refDate, type EventFull } from "@/lib/events";
-import { applyFilters, answerText, loadRows, type Filters, type Row } from "@/lib/report";
+import { availability, bandLabel, extraSold, extrasForSale, getEvent, lotSold, refDate, type EventFull } from "@/lib/events";
+import { applyFilters, answerText, extrasValue, loadRows, rowValue, type Filters, type Row } from "@/lib/report";
 import { requireManager, type Staff } from "@/lib/staff";
 import { db, unwrap } from "@/lib/supabase";
 import { dayKey, dayLabel, eventDays, formatBRL, formatDate, formatDateTime, formatRange, isoToLocalInput } from "@/lib/time";
@@ -74,8 +74,10 @@ async function Panel({ e, s, sp }: { e: EventFull; s: Staff; sp: SP }) {
   const rows = applyFilters(all, f);
   const filtered = Object.values(f).some(Boolean);
   const conf = rows.filter((r) => r.status === "confirmed");
-  const revenue = conf.reduce((a, r) => a + r.price - r.couponShare, 0);
-  const byMethod = (["online", ...ONSITE_METHODS] as const).map((m) => ({ m, v: conf.filter((r) => r.method === m).reduce((a, r) => a + r.price - r.couponShare, 0) })).filter((x) => x.v > 0);
+  const revenue = conf.reduce((a, r) => a + rowValue(r), 0);
+  const extrasRevenue = conf.reduce((a, r) => a + extrasValue(r), 0);
+  const extrasSoldN = conf.reduce((a, r) => a + r.extras.length, 0), extrasDelivered = conf.reduce((a, r) => a + r.extras.filter((x) => x.delivered).length, 0);
+  const byMethod = (["online", ...ONSITE_METHODS] as const).map((m) => ({ m, v: conf.filter((r) => r.method === m).reduce((a, r) => a + rowValue(r), 0) })).filter((x) => x.v > 0);
   const a = await availability(e);
   const q = e.questions.find((x) => String(x.id) === sp.q);
   const first = all.length ? all.reduce((m, r) => (r.createdAt < m ? r.createdAt : m), all[0]!.createdAt) : new Date().toISOString();
@@ -88,8 +90,10 @@ async function Panel({ e, s, sp }: { e: EventFull; s: Staff; sp: SP }) {
   return (
     <>
       <div className="kpis">
-        <div className="kpi"><span className="muted small">Arrecadado</span><strong>{e.kind === "paid" ? formatBRL(Math.round(revenue)) : "Gratuito"}</strong><span className="muted small">{filtered ? "com os filtros" : "compras confirmadas"}</span>
-          {e.kind === "paid" && byMethod.length > 0 && <span className="muted small">{byMethod.map((x) => `${PAYMENT_METHOD[x.m]}: ${formatBRL(Math.round(x.v))}`).join(" · ")}</span>}</div>
+        <div className="kpi"><span className="muted small">Arrecadado</span><strong>{e.kind === "paid" || revenue > 0 ? formatBRL(Math.round(revenue)) : "Gratuito"}</strong><span className="muted small">{filtered ? "com os filtros" : "compras confirmadas"}</span>
+          {byMethod.length > 0 && <span className="muted small">{byMethod.map((x) => `${PAYMENT_METHOD[x.m]}: ${formatBRL(Math.round(x.v))}`).join(" · ")}</span>}
+          {extrasRevenue > 0 && <span className="muted small">Itens extras: {formatBRL(extrasRevenue)}</span>}</div>
+        {extrasSoldN > 0 && <div className="kpi"><span className="muted small">Itens extras</span><strong>{extrasDelivered} / {extrasSoldN}</strong><span className="muted small">entregues</span></div>}
         <div className="kpi"><span className="muted small">Inscritos</span><strong>{conf.length}</strong><span className="muted small">confirmados</span></div>
         <div className="kpi"><span className="muted small">Check-ins</span><strong>{conf.filter((r) => r.checkins.length).length}</strong><span className="muted small">pessoas que entraram</span></div>
         <div className="kpi"><span className="muted small">Vagas restantes</span><strong>{a.seatsLeft} de {e.capacity}</strong></div>
@@ -137,7 +141,7 @@ function RowsTable({ e, rows, admin }: { e: EventFull; rows: Row[]; admin: boole
           <td>{r.checkins.map(dayLabel).join(", ") || <span className="muted">—</span>}</td>
           {e.questions.map((q) => <td key={q.id}>{answerText(r.answers[String(q.id)])}</td>)}
           <td className="small">{r.buyer.name}<br /><span className="muted">{r.buyer.email}<br />{r.buyer.phone}</span></td>
-          <td className="num">{e.kind === "paid" ? <>{formatBRL(Math.round(r.price - r.couponShare))}{r.method !== "online" && <><br /><span className="muted small">{PAYMENT_METHOD[r.method]}{r.recordedBy ? ` · por ${r.recordedBy}` : ""}</span></>}</> : "—"}</td>
+          <td className="num">{e.kind === "paid" || r.extras.length ? <>{formatBRL(Math.round(rowValue(r)))}{r.extras.length > 0 && <><br /><span className="muted small">{r.extras.map((x) => `${x.name} ${x.delivered ? "✓" : "pendente"}`).join(", ")}</span></>}{r.method !== "online" && <><br /><span className="muted small">{PAYMENT_METHOD[r.method]}{r.recordedBy ? ` · por ${r.recordedBy}` : ""}</span></>}</> : "—"}</td>
           {admin && <td>{r.position === 0 && r.status === "confirmed" && (
             <form action={A.refundAction}><input type="hidden" name="eventId" value={e.id} /><input type="hidden" name="orderCode" value={r.orderCode} />
               <button className="btn danger sm" type="submit">{r.method !== "online" ? (r.orderTotal > 0 ? "Cancelar e devolver em mãos" : "Cancelar compra") : r.orderTotal > 0 ? "Reembolsar compra" : "Cancelar compra"}</button></form>)}</td>}
@@ -208,7 +212,7 @@ function Edit({ e, s, Hidden }: { e: EventFull; s: Staff; Hidden: () => React.Re
 
 /* ---------- lotes, idade e combos ---------- */
 async function Prices({ e, s, Hidden }: { e: EventFull; s: Staff; Hidden: () => React.ReactElement }) {
-  if (e.kind !== "paid") return <p className="card muted">Evento gratuito: não tem lotes nem preços.</p>;
+  if (e.kind !== "paid") return <><p className="card muted">Evento gratuito: não tem lotes nem preços.</p><Extras e={e} Hidden={Hidden} /></>;
   const a = s.isAdmin, now = Date.now();
   const sold = await Promise.all(e.lots.map((l) => lotSold(l.id)));
   const av = await availability(e);
@@ -284,6 +288,47 @@ async function Prices({ e, s, Hidden }: { e: EventFull; s: Staff; Hidden: () => 
           </form>
         )}
       </div>
+
+      <Extras e={e} Hidden={Hidden} />
+    </>
+  );
+}
+
+/* ---------- itens extras ---------- */
+async function Extras({ e, Hidden }: { e: EventFull; Hidden: () => React.ReactElement }) {
+  const sold = await Promise.all(e.extras.map((x) => extraSold(x.id)));
+  return (
+    <>
+      <h2>Itens extras</h2>
+      <p className="muted small">Produtos vendidos junto com o ingresso (um de cada item por ingresso), como um copo ou uma camiseta. O valor é somado ao total, não recebe desconto de idade, combo ou cupom, e a entrega é marcada no check-in. O estoque é limitado.</p>
+      {e.extras.length > 0 && (
+        <div className="card table-scroll"><table>
+          <thead><tr><th>Item</th><th>Preço</th><th>Vendidos</th><th>Situação</th><th /></tr></thead>
+          <tbody>{e.extras.map((x, i) => (
+            <Fragment key={x.id}>
+              <tr><td>{x.name}{x.description && <><br /><span className="muted small">{x.description}</span></>}</td><td className="num">{formatBRL(x.price_cents)}</td><td className="num">{sold[i]} / {x.quantity}</td>
+                <td><span className={`badge ${x.active && sold[i]! < x.quantity ? "ok" : ""}`}>{!x.active ? "Desativado" : sold[i]! >= x.quantity ? "Esgotado" : "À venda"}</span></td>
+                <td><div className="actions"><details><summary className="btn sec sm">Editar</summary>
+                  <form className="stack" action={A.editExtraAction} style={{ marginTop: 10, minWidth: 280 }}><Hidden /><input type="hidden" name="extraId" value={x.id} />
+                    <label htmlFor={`xe-name-${x.id}`}>Nome<input id={`xe-name-${x.id}`} name="name" defaultValue={x.name} required /></label>
+                    <label htmlFor={`xe-desc-${x.id}`}>Descrição (opcional)<input id={`xe-desc-${x.id}`} name="description" defaultValue={x.description} maxLength={200} /></label>
+                    <div className="row"><label htmlFor={`xe-price-${x.id}`}>Preço (R$)<input id={`xe-price-${x.id}`} name="price" inputMode="decimal" defaultValue={(x.price_cents / 100).toFixed(2).replace(".", ",")} required /></label>
+                      <label htmlFor={`xe-qty-${x.id}`}>Estoque<input id={`xe-qty-${x.id}`} name="qty" type="number" min={Math.max(1, sold[i]!)} defaultValue={x.quantity} required /></label></div>
+                    <label className="check"><input type="checkbox" name="active" defaultChecked={x.active} /> À venda</label>
+                    <p className="muted small" style={{ margin: 0 }}>Quem já comprou mantém o preço pago. A mudança vale só para novas compras.</p>
+                    <div><button className="btn" type="submit">Salvar item</button></div>
+                  </form></details>
+                  <form action={A.removeExtraAction}><Hidden /><input type="hidden" name="extraId" value={x.id} /><button className="btn sec sm" type="submit">Remover</button></form></div></td></tr>
+            </Fragment>
+          ))}</tbody>
+        </table></div>
+      )}
+      <form className="card stack" action={A.addExtraAction} style={{ marginTop: 12 }}>
+        <Hidden />
+        <div className="row"><label htmlFor="x-name">Nome do item<input id="x-name" name="name" placeholder="Copo" required /></label><label htmlFor="x-desc">Descrição (opcional)<input id="x-desc" name="description" maxLength={200} /></label></div>
+        <div className="row"><label htmlFor="x-price">Preço (R$)<input id="x-price" name="price" inputMode="decimal" placeholder="25,00" required /></label><label htmlFor="x-qty">Estoque<input id="x-qty" name="qty" type="number" min={1} required /></label></div>
+        <div><button className="btn" type="submit">Adicionar item</button></div>
+      </form>
     </>
   );
 }
@@ -354,6 +399,7 @@ async function Team({ e, s, Hidden }: { e: EventFull; s: Staff; Hidden: () => Re
 /* ---------- inscrição presencial ---------- */
 async function Onsite({ e, compra }: { e: EventFull; compra?: string }) {
   const a = await availability(e);
+  const extrasSale = await extrasForSale(e);
   const done = compra && /^[A-Za-z0-9_-]{10,40}$/.test(compra)
     ? unwrap(await db().from("orders").select("code").eq("code", compra).eq("event_id", e.id).eq("status", "confirmed").maybeSingle()) as { code: string } | null
     : null;
@@ -371,7 +417,7 @@ async function Onsite({ e, compra }: { e: EventFull; compra?: string }) {
           : !a.salesOpen ? <p className="notice">Não há lote à venda agora. Crie ou abra um lote em "Lotes e preços".</p>
           : <Checkout key={compra ?? "nova"} onsite seatsLeft={a.seatsLeft}
               event={{ id: e.id, kind: e.kind, questions: e.questions, sessions: e.sessions.map((x) => ({ id: x.id, label: `${x.name} · ${formatDateTime(x.starts_at)}` })),
-                combos: combos.map((c) => ({ id: c.id, name: c.name, count: c.ticket_count, price: c.price_cents })) }}
+                combos: combos.map((c) => ({ id: c.id, name: c.name, count: c.ticket_count, price: c.price_cents })), extras: extrasSale }}
               lotLabel={a.lot ? `${a.lot.name} · ${formatBRL(a.lot.price_cents)}` : ""} />}
       </div>
     </div>

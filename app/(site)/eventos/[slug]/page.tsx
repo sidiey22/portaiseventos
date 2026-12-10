@@ -3,7 +3,7 @@ import { Art } from "@/components/art";
 import { Icon } from "@/components/icons";
 import { Rich } from "@/components/rich";
 import { PlaceMap } from "@/components/map";
-import { availability, bandLabel, expireStale, getPublishedBySlug, refDate } from "@/lib/events";
+import { availability, bandLabel, expireStale, extrasForSale, getPublishedBySlug, refDate } from "@/lib/events";
 import { formatBRL, formatDate, formatDateTime, formatRange } from "@/lib/time";
 import { Checkout } from "./checkout";
 
@@ -17,6 +17,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const a = await availability(e);
   const over = new Date(e.ends_at ?? e.starts_at).getTime() <= Date.now();
   const combos = e.combos.filter((c) => c.active);
+  const extrasSale = await extrasForSale(e);
 
   return (
     <>
@@ -40,7 +41,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             <div className="reg-box" id="inscricao">
               <Checkout
                 event={{ id: e.id, kind: e.kind, questions: e.questions, sessions: e.sessions.map((s) => ({ id: s.id, label: `${s.name} · ${formatDateTime(s.starts_at)}` })),
-                  combos: combos.map((c) => ({ id: c.id, name: c.name, count: c.ticket_count, price: c.price_cents })) }}
+                  combos: combos.map((c) => ({ id: c.id, name: c.name, count: c.ticket_count, price: c.price_cents })), extras: extrasSale }}
                 lotLabel={a.lot ? `${a.lot.name} · ${formatBRL(a.lot.price_cents)}` : e.kind === "free" ? "Gratuito" : ""}
                 seatsLeft={a.seatsLeft}
               />

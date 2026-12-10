@@ -22,6 +22,8 @@ const MESSAGES: Record<string, string> = {
   bad_method: "Escolha a forma de pagamento recebida.",
   onsite_paid_only: "A inscrição presencial é só para eventos pagos.",
   sold_out: "Não há vagas. A inscrição presencial não entra na fila de espera.",
+  extra_invalid: "Um dos itens extras não está mais disponível. Recarregue a página e escolha de novo.",
+  extras_waitlist: "As vagas acabaram enquanto você comprava. Para entrar na fila, desmarque os itens extras.",
 };
 
 export function friendlyError(message: string): string {
@@ -30,6 +32,8 @@ export function friendlyError(message: string): string {
     const n = Number(seats[1]);
     return `Restam só ${n} ${n === 1 ? "vaga" : "vagas"}. Diminua a quantidade de ingressos.`;
   }
+  const item = /extra_sold_out:([^\n]+)/.exec(message);
+  if (item) return `O item "${item[1]!.trim()}" não tem unidades suficientes. Diminua a quantidade ou desmarque-o.`;
   for (const key of Object.keys(MESSAGES)) if (message.includes(key)) return MESSAGES[key]!;
   return "Não foi possível concluir agora. Tente de novo em instantes.";
 }

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { checkinEventIds, requireStaff } from "@/lib/staff";
 import { db, unwrap } from "@/lib/supabase";
 import { dayKey, dayLabel, eventDays, formatTime } from "@/lib/time";
-import { checkInAction } from "./actions";
+import { checkInAction, deliverExtrasAction } from "./actions";
 import { Scanner } from "./scanner";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +10,13 @@ export const dynamic = "force-dynamic";
 async function manualCheckin(d: FormData): Promise<void> {
   "use server";
   await checkInAction(Number(d.get("eventId")), String(d.get("code") ?? ""));
+  const { redirect } = await import("next/navigation");
+  redirect(`/equipe/checkin?evento=${Number(d.get("eventId"))}&busca=${encodeURIComponent(String(d.get("busca") ?? ""))}`);
+}
+
+async function manualDeliver(d: FormData): Promise<void> {
+  "use server";
+  await deliverExtrasAction(Number(d.get("eventId")), String(d.get("code") ?? ""), d.get("delivered") === "1");
   const { redirect } = await import("next/navigation");
   redirect(`/equipe/checkin?evento=${Number(d.get("eventId"))}&busca=${encodeURIComponent(String(d.get("busca") ?? ""))}`);
 }
@@ -25,6 +32,11 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
   const e = events.find((x) => x.id === Number(sp.evento)) ?? events.find((x) => (x.ends_at ?? x.starts_at) >= new Date().toISOString()) ?? events.at(-1)!;
   const days = eventDays(e.starts_at, e.ends_at), today = dayKey(new Date()), isDay = days.includes(today);
   const list = unwrap(await db().rpc("checkin_list", { p_user: s.id, p_event: e.id, p_day: today })) as { ticket_code: string; name: string; checked_at: string | null }[];
+  // Itens extras por ingresso (só nome e entrega; nunca valores).
+  const items = new Map<string, { name: string; delivered: boolean }[]>();
+  for (const x of unwrap(await db().rpc("checkin_extras", { p_user: s.id, p_event: e.id })) as { ticket_code: string; extra_name: string; delivered: boolean }[]) {
+    items.set(x.ticket_code, [...(items.get(x.ticket_code) ?? []), { name: x.extra_name, delivered: x.delivered }]);
+  }
   const busca = (sp.busca ?? "").trim();
   const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   const shown = busca ? list.filter((t) => norm(t.name).includes(norm(busca))) : list;
@@ -49,9 +61,21 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
       </form>
       <div style={{ marginTop: 12 }}>
         {shown.length ? (
-          <div className="card table-scroll"><table><thead><tr><th>Participante</th><th /></tr></thead><tbody>
+          <div className="card table-scroll"><table><thead><tr><th>Participante</th>{items.size > 0 && <th>Itens extras</th>}<th /></tr></thead><tbody>
             {shown.slice(0, 200).map((t) => (
-              <tr key={t.ticket_code}><td>{t.name}</td><td>{t.checked_at ? <span className="badge ok">Entrou às {formatTime(t.checked_at)}</span> : isDay ? (
+              <tr key={t.ticket_code}><td>{t.name}</td>
+                {items.size > 0 && <td>{(() => {
+                  const its = items.get(t.ticket_code);
+                  if (!its) return <span className="muted small">—</span>;
+                  const done = its.every((x) => x.delivered);
+                  return (
+                    <form action={manualDeliver} className="actions"><input type="hidden" name="eventId" value={e.id} /><input type="hidden" name="code" value={t.ticket_code} /><input type="hidden" name="busca" value={busca} /><input type="hidden" name="delivered" value={done ? "0" : "1"} />
+                      <span className={`badge ${done ? "ok" : ""}`}>{its.map((x) => x.name).join(", ")}{done ? " · entregue" : ""}</span>
+                      <button className={`btn sm ${done ? "sec" : ""}`} type="submit">{done ? "Desfazer" : "Marcar entregue"}</button>
+                    </form>
+                  );
+                })()}</td>}
+                <td>{t.checked_at ? <span className="badge ok">Entrou às {formatTime(t.checked_at)}</span> : isDay ? (
                 <form action={manualCheckin}><input type="hidden" name="eventId" value={e.id} /><input type="hidden" name="code" value={t.ticket_code} /><input type="hidden" name="busca" value={busca} /><button className="btn sm" type="submit">Confirmar entrada</button></form>
               ) : <span className="muted small">—</span>}</td></tr>
             ))}

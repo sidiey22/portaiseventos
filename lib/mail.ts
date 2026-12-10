@@ -45,7 +45,7 @@ function layout(body: string): string {
 
 export type TicketMail = {
   buyerName: string; buyerEmail: string; orderCode: string; eventId: number; eventName: string; kind: "paid" | "free";
-  startsAt: string; endsAt: string | null; place: string; tickets: { code: string; name: string }[];
+  startsAt: string; endsAt: string | null; place: string; tickets: { code: string; name: string; extras?: string[] }[];
   /** Banner enviado pelo administrador (já baixado). Sem ele, o email usa a arte automática do evento, nas cores do portal. */
   banner?: { content: Buffer; contentType: string } | null;
 };
@@ -67,12 +67,12 @@ function header(m: TicketMail): string {
 /** HTML do email dos ingressos (puro, sem rede; testável). Cores do portal: fundo claro, destaque amarelo. */
 export function ticketsHtml(m: TicketMail, link: string): string {
   const when = formatRange(m.startsAt, m.endsAt), frame = paletteFor(m.eventId)[1];
-  const card = (t: { code: string; name: string }, i: number) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;border:1px solid #dcdcd6;border-radius:16px;background:#ffffff"><tr><td align="center" style="padding:20px 16px;font-family:Arial,Helvetica,sans-serif">
+  const card = (t: { code: string; name: string; extras?: string[] }, i: number) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;border:1px solid #dcdcd6;border-radius:16px;background:#ffffff"><tr><td align="center" style="padding:20px 16px;font-family:Arial,Helvetica,sans-serif">
 <p style="margin:0 0 2px;color:#5e5e66;font-size:11px;font-weight:700;letter-spacing:.16em">INGRESSO ${i + 1} DE ${m.tickets.length}</p>
 <p style="margin:0 0 14px;color:#17171a;font-size:18px;font-weight:800">${esc(t.name)}</p>
 <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding:10px;background:#ffffff;border:3px solid ${frame};border-radius:16px"><img src="cid:qr${i}" alt="QR code de ${esc(t.name)}" width="220" height="220" style="display:block;border:0"></td></tr></table>
 <p style="margin:12px 0 0;color:#17171a;font-family:Consolas,Menlo,monospace;font-size:13px;letter-spacing:.08em">${esc(qrPayload(t.code))}</p>
-<p style="margin:6px 0 0;color:#5e5e66;font-size:12px">Apresente este QR code na entrada</p></td></tr></table>`;
+<p style="margin:6px 0 0;color:#5e5e66;font-size:12px">Apresente este QR code na entrada</p>${t.extras?.length ? `<p style="margin:12px 0 0;padding:8px 12px;background:#fff8cc;border-radius:10px;color:#17171a;font-size:13px"><strong>Item extra:</strong> ${t.extras.map(esc).join(", ")}<br><span style="color:#5e5e66">Retire no check-in do evento.</span></p>` : ""}</td></tr></table>`;
   return `<div style="background:#f5f5f3;padding:20px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #dcdcd6">
 <tr><td>${header(m)}</td></tr>
 <tr><td style="padding:26px 24px 8px;font-family:Arial,Helvetica,sans-serif;color:#17171a">
@@ -90,7 +90,7 @@ export async function sendTicketsEmail(m: TicketMail): Promise<void> {
   const link = publicUrl(`/compra/${m.orderCode}`);
   const when = formatRange(m.startsAt, m.endsAt);
   const subject = `Seus ingressos: ${m.eventName}`;
-  const text = `Olá, ${m.buyerName}!\n\nSua compra para ${m.eventName} está confirmada.\nQuando: ${when}\nOnde: ${m.place}\n\nParticipantes:\n${m.tickets.map((t) => `- ${t.name}`).join("\n")}\n\nCada pessoa apresenta o próprio QR code na entrada. Veja todos em: ${link}\n`;
+  const text = `Olá, ${m.buyerName}!\n\nSua compra para ${m.eventName} está confirmada.\nQuando: ${when}\nOnde: ${m.place}\n\nParticipantes:\n${m.tickets.map((t) => `- ${t.name}${t.extras?.length ? ` (item extra: ${t.extras.join(", ")}; retire no check-in)` : ""}`).join("\n")}\n\nCada pessoa apresenta o próprio QR code na entrada. Veja todos em: ${link}\n`;
   const dark = paletteFor(m.eventId)[0];
   const attachments: Attach[] = await Promise.all(m.tickets.map(async (t, i) => ({
     filename: `ingresso-${i + 1}.png`, cid: `qr${i}`, content: await QRCode.toBuffer(qrPayload(t.code), { margin: 1, width: 440, errorCorrectionLevel: "M", color: { dark, light: "#ffffff" } }),
