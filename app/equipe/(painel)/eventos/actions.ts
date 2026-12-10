@@ -57,6 +57,7 @@ export async function updateEventAction(d: FormData): Promise<void> {
   const coords = parseCoordinateFields(d.get("lat"), d.get("lng")); // mesma regra do navegador; aceita vírgula, graus e "lat, lng"
   if (!coords.ok) back(id, "editar", { erro: coords.error });
   const lat = coords.ok ? coords.lat : null, lng = coords.ok ? coords.lng : null;
+  let slugChange: { from: string; to: string } | null = null;
   const patch: Record<string, unknown> = {
     summary: txt(d, "summary").slice(0, 160), description: txt(d, "description").slice(0, 8000), starts_at: start, ends_at: end,
     place_name: placeName.slice(0, 200), place_address: txt(d, "placeAddress").slice(0, 300), place_lat: lat, place_lng: lng,
@@ -68,9 +69,24 @@ export async function updateEventAction(d: FormData): Promise<void> {
     const taken = Number(unwrap(await db().rpc("seats_taken", { p_event: id })));
     if (cap < taken) back(id, "editar", { erro: `Já existem ${taken} vagas ocupadas; não dá para reduzir abaixo disso.` });
     Object.assign(patch, { name, capacity: cap, ...(kind === "paid" || kind === "free" ? { kind } : {}) });
+    // Endereço (link) do evento: o link antigo continua funcionando e leva para o novo.
+    const cur = await getEvent(id);
+    const slug = slugify(txt(d, "slug"));
+    if (!slug) back(id, "editar", { erro: "Informe o endereço do evento, com letras e números (ex.: sede-disparo-1o-lote)." });
+    if (cur && slug !== cur.slug) {
+      const other = unwrap(await db().from("events").select("id").eq("slug", slug).neq("id", id).maybeSingle());
+      const hist = unwrap(await db().from("event_slug_history").select("event_id").eq("slug", slug).neq("event_id", id).maybeSingle());
+      if (other || hist) back(id, "editar", { erro: "Já existe um evento com esse endereço. Escolha outro." });
+      Object.assign(patch, { slug });
+      slugChange = { from: cur.slug, to: slug };
+    }
   }
   const { error } = await db().from("events").update(patch).eq("id", id);
   if (error) back(id, "editar", { erro: "Não foi possível salvar. Confira os dados." });
+  if (slugChange) {
+    await db().from("event_slug_history").delete().eq("slug", slugChange.to).eq("event_id", id);
+    await db().from("event_slug_history").upsert({ slug: slugChange.from, event_id: id });
+  }
   await db().rpc("promote_waitlist", { p_event: id });
   back(id, "editar", { ok: "Alterações salvas." });
 }

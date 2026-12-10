@@ -403,3 +403,9 @@ Produto opcional vendido junto com o ingresso (ex.: um copo na Sede Disparo, out
 - **Foto do item:** cada item pode ter uma foto (JPG, PNG ou WebP até 3 MB), enviada no painel junto com o item. Na compra o item aparece como um cartão grande e destacado, com foto, preço em letras grandes e a caixa "Sim, quero adicionar". Foto guardada no armazenamento público dos banners (pasta `extras/`); coluna `extras.image_path`.
 - **Banco:** tabelas `extras` e `ticket_extras`, coluna `orders.extras_cents`, funções `extra_sold`, `set_extras_delivered`, `checkin_extras`; `price_quote`, `place_order` e `cancel_self` atualizadas. Migração `supabase/migrations/20261210_itens_extras.sql`.
 - **Vitrine pública `/api/public/eventos`:** sem mudança.
+
+### 19.1 Endereço (link) do evento — 2026-12-10
+- O endereço do evento (`/eventos/<endereço>`) é criado a partir do nome na criação e **não muda sozinho** quando o nome é editado.
+- O administrador pode trocar o endereço na aba "Dados do evento" (campo "Endereço (link) do evento"). Não pode repetir o de outro evento.
+- O endereço antigo continua funcionando: quem abre o link antigo é levado ao novo (redirecionamento permanente). Guardado em `event_slug_history`. Migração `20261210_endereco_evento.sql`.
+- A vitrine pública `/api/public/eventos` passa a devolver o endereço novo (sem novos campos).

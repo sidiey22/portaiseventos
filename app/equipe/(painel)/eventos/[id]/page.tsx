@@ -160,6 +160,8 @@ function Edit({ e, s, Hidden }: { e: EventFull; s: Staff; Hidden: () => React.Re
         <Hidden />
         <div className="card stack"><h2 style={{ margin: 0 }}>Informações</h2>
           <label htmlFor="e-name">Nome do evento<input id="e-name" name="name" defaultValue={e.name} disabled={!a} /></label>
+          <label htmlFor="e-slug">Endereço (link) do evento<input id="e-slug" name="slug" defaultValue={e.slug} disabled={!a} pattern="[a-z0-9\-]+" maxLength={60} />
+            <span className="muted small">portaiseventos.com/eventos/<strong>{e.slug}</strong>. O nome do evento não muda o endereço sozinho; se quiser, troque aqui. Quem abrir o link antigo é levado para o novo.</span></label>
           <label htmlFor="e-sum">Descrição curta (cartão da vitrine)<input id="e-sum" name="summary" maxLength={160} defaultValue={e.summary} /></label>
           <RichEditor id="e-desc" name="description" label="Sobre o evento" defaultValue={e.description} />
           <div className="row">

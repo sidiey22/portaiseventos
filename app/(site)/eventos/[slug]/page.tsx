@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Art } from "@/components/art";
 import { Icon } from "@/components/icons";
 import { Rich } from "@/components/rich";
@@ -6,6 +6,7 @@ import { PlaceMap } from "@/components/map";
 import { availability, bandLabel, expireStale, extrasForSale, getPublishedBySlug, refDate } from "@/lib/events";
 import { formatBRL, formatDate, formatDateTime, formatRange } from "@/lib/time";
 import { Checkout } from "./checkout";
+import { db, unwrap } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,12 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const { slug } = await params;
   await expireStale();
   const e = await getPublishedBySlug(slug);
-  if (!e) notFound();
+  if (!e) {
+    // Link antigo de um evento que mudou de endereço: leva para o novo.
+    const h = unwrap(await db().from("event_slug_history").select("events!inner(slug, status)").eq("slug", slug).maybeSingle()) as { events: { slug: string; status: string } } | null;
+    if (h?.events.status === "published") permanentRedirect(`/eventos/${h.events.slug}`);
+    notFound();
+  }
   const a = await availability(e);
   const over = new Date(e.ends_at ?? e.starts_at).getTime() <= Date.now();
   const combos = e.combos.filter((c) => c.active);
