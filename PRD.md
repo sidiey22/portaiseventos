@@ -409,3 +409,8 @@ Produto opcional vendido junto com o ingresso (ex.: um copo na Sede Disparo, out
 - O administrador pode trocar o endereço na aba "Dados do evento" (campo "Endereço (link) do evento"). Não pode repetir o de outro evento.
 - O endereço antigo continua funcionando: quem abre o link antigo é levado ao novo (redirecionamento permanente). Guardado em `event_slug_history`. Migração `20261210_endereco_evento.sql`.
 - A vitrine pública `/api/public/eventos` passa a devolver o endereço novo (sem novos campos).
+
+### 19.2 Incluso no ingresso — 2026-12-10
+- Seção da página do evento ("Incluso no seu ingresso") com foto, nome e descrição do que já vem com o ingresso (ex.: copo e tirante). Só vitrine: não é vendido à parte e não muda preço, estoque nem check-in.
+- Administrador e gerente cadastram em "Dados do evento" (até 12 itens; foto opcional JPG/PNG/WebP até 3 MB; editar, trocar ou remover). Tabela `event_inclusions`; fotos em `banners/incluso/`. Migração `20261210_incluso_no_ingresso.sql`.
+- A vitrine pública `/api/public/eventos` não muda.

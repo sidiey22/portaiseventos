@@ -191,6 +191,33 @@ function Edit({ e, s, Hidden }: { e: EventFull; s: Staff; Hidden: () => React.Re
         </form>
         {e.banner_path && <form action={A.clearBannerAction}><Hidden /><button className="btn sec sm" type="submit">Usar o banner automático</button></form>}
       </div>
+      <div className="card stack" style={{ marginTop: 16 }}><h2 style={{ margin: 0 }}>Incluso no ingresso</h2>
+        <p className="muted small" style={{ margin: 0 }}>O que a pessoa recebe junto com o ingresso (ex.: copo e tirante). Aparece com foto na página do evento. Não é vendido à parte e não muda preço nem estoque.</p>
+        {e.inclusions.length > 0 && (
+          <ul className="plain">{e.inclusions.map((x) => (
+            <li key={x.id} style={{ display: "block" }}>
+              <div className="actions" style={{ alignItems: "center" }}>
+                {x.image_path && /* eslint-disable-next-line @next/next/no-img-element */ <img src={bannerUrl(x.image_path) ?? ""} alt="" width={48} height={48} style={{ objectFit: "cover", borderRadius: 8 }} />}
+                <span style={{ flex: 1 }}><strong>{x.title}</strong>{x.description && <><br /><span className="muted small">{x.description}</span></>}</span>
+                <details><summary className="btn sec sm">Editar</summary>
+                  <form className="stack" action={A.editInclusionAction} style={{ marginTop: 10, minWidth: 280 }}><Hidden /><input type="hidden" name="inclusionId" value={x.id} />
+                    <label htmlFor={`in-t-${x.id}`}>Nome<input id={`in-t-${x.id}`} name="title" defaultValue={x.title} required maxLength={80} /></label>
+                    <label htmlFor={`in-d-${x.id}`}>Descrição (opcional)<input id={`in-d-${x.id}`} name="description" defaultValue={x.description} maxLength={200} /></label>
+                    <label htmlFor={`in-i-${x.id}`}>{x.image_path ? "Trocar a foto" : "Foto (opcional)"}<input id={`in-i-${x.id}`} name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+                    {x.image_path && <label className="check"><input type="checkbox" name="removeImage" /> Remover a foto</label>}
+                    <div><button className="btn" type="submit">Salvar</button></div>
+                  </form></details>
+                <form action={A.removeInclusionAction}><Hidden /><input type="hidden" name="inclusionId" value={x.id} /><button className="btn sec sm" type="submit">Remover</button></form>
+              </div>
+            </li>
+          ))}</ul>
+        )}
+        <form className="stack" action={A.addInclusionAction}><Hidden />
+          <div className="row"><label htmlFor="in-title">Nome<input id="in-title" name="title" placeholder="Copo + tirante do evento" required maxLength={80} /></label><label htmlFor="in-desc">Descrição (opcional)<input id="in-desc" name="description" maxLength={200} /></label></div>
+          <label htmlFor="in-img">Foto (JPG, PNG ou WebP até 3 MB, quadrada de preferência)<input id="in-img" name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+          <div><button className="btn" type="submit">Adicionar</button></div>
+        </form>
+      </div>
       {a && (
         <div className="card actions" style={{ marginTop: 16 }}>
           <span className="badge">{STATUS[e.status]}</span>

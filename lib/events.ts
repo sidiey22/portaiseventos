@@ -1,18 +1,18 @@
 import { db, unwrap } from "./supabase.ts";
-import type { AgeBand, Combo, EventRow, Extra, Lot, Question, Session } from "./types.ts";
+import type { AgeBand, Combo, EventRow, Extra, Inclusion, Lot, Question, Session } from "./types.ts";
 
-export type EventFull = EventRow & { lots: Lot[]; age_bands: AgeBand[]; combos: Combo[]; questions: Question[]; sessions: Session[]; extras: Extra[] };
+export type EventFull = EventRow & { lots: Lot[]; age_bands: AgeBand[]; combos: Combo[]; questions: Question[]; sessions: Session[]; extras: Extra[]; inclusions: Inclusion[] };
 
 export async function getEvent(id: number): Promise<EventFull | null> {
   const r = unwrap(await db().from("events")
-    .select("*, lots(*), age_bands(*), combos(*), questions(*), sessions:event_sessions(*), extras(*)")
+    .select("*, lots(*), age_bands(*), combos(*), questions(*), sessions:event_sessions(*), extras(*), inclusions:event_inclusions(*)")
     .eq("id", id).maybeSingle()) as EventFull | null;
   return r ? sortEvent(r) : null;
 }
 
 export async function getPublishedBySlug(slug: string): Promise<EventFull | null> {
   const r = unwrap(await db().from("events")
-    .select("*, lots(*), age_bands(*), combos(*), questions(*), sessions:event_sessions(*), extras(*)")
+    .select("*, lots(*), age_bands(*), combos(*), questions(*), sessions:event_sessions(*), extras(*), inclusions:event_inclusions(*)")
     .eq("slug", slug).eq("status", "published").maybeSingle()) as EventFull | null;
   return r ? sortEvent(r) : null;
 }
@@ -23,6 +23,7 @@ function sortEvent(e: EventFull): EventFull {
   e.questions.sort((a, b) => a.position - b.position || a.id - b.id);
   e.sessions.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   e.combos.sort((a, b) => a.id - b.id);
+  e.inclusions.sort((a, b) => a.position - b.position || a.id - b.id);
   e.extras.sort((a, b) => a.position - b.position || a.id - b.id);
   return e;
 }

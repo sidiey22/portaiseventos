@@ -162,7 +162,7 @@ export async function deleteEventAction(d: FormData): Promise<void> {
     const r = await db().from("events").delete().eq("id", id);
     if (r.error) throw r.error;
     if (e!.banner_path) await db().storage.from("banners").remove([e!.banner_path]);
-    const xs = e!.extras.map((x) => x.image_path).filter((p): p is string => !!p);
+    const xs = [...e!.extras.map((x) => x.image_path), ...e!.inclusions.map((x) => x.image_path)].filter((p): p is string => !!p);
     if (xs.length) await db().storage.from("banners").remove(xs);
   } catch (err) {
     console.error("Apagar evento:", err);
@@ -227,17 +227,18 @@ function extraFields(d: FormData, id: number) {
 }
 
 /** Valida e envia a foto de um item. Retorna o caminho salvo, ou null se nenhuma foto foi escolhida. */
-async function saveExtraImage(id: number, d: FormData): Promise<string | null> {
+async function saveImage(id: number, d: FormData, tab: string, folder: string): Promise<string | null> {
   const file = d.get("image");
   if (!(file instanceof File) || !file.size) return null;
   const ext = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as Record<string, string>)[file.type];
-  if (!ext) back(id, "precos", { erro: "Envie uma foto JPG, PNG ou WebP." });
-  if (file.size > 3 * 1024 * 1024) back(id, "precos", { erro: "A foto passa de 3 MB. Diminua e envie de novo." });
-  const path = `extras/${id}/${randomUUID()}.${ext}`;
+  if (!ext) back(id, tab, { erro: "Envie uma foto JPG, PNG ou WebP." });
+  if (file.size > 3 * 1024 * 1024) back(id, tab, { erro: "A foto passa de 3 MB. Diminua e envie de novo." });
+  const path = `${folder}/${id}/${randomUUID()}.${ext}`;
   const up = await db().storage.from("banners").upload(path, Buffer.from(await file.arrayBuffer()), { contentType: file.type, upsert: false });
-  if (up.error) back(id, "precos", { erro: "Não foi possível enviar a foto." });
+  if (up.error) back(id, tab, { erro: "Não foi possível enviar a foto." });
   return path;
 }
+const saveExtraImage = (id: number, d: FormData) => saveImage(id, d, "precos", "extras");
 
 export async function addExtraAction(d: FormData): Promise<void> {
   const { id } = await manager(d);
@@ -277,6 +278,47 @@ export async function removeExtraAction(d: FormData): Promise<void> {
   await db().from("extras").delete().eq("id", extraId).eq("event_id", id);
   if (img) await db().storage.from("banners").remove([img]);
   back(id, "precos", { ok: "Item removido." });
+}
+
+/** "Incluso no ingresso": o que já vem com o ingresso (ex.: copo e tirante). Só vitrine, sem preço. */
+export async function addInclusionAction(d: FormData): Promise<void> {
+  const { id } = await manager(d);
+  const title = txt(d, "title").slice(0, 80), description = txt(d, "description").slice(0, 200);
+  if (title.length < 2) back(id, "editar", { erro: "Informe o nome do item incluso." });
+  const e = await getEvent(id);
+  if (e!.inclusions.length >= 12) back(id, "editar", { erro: "O limite é de 12 itens inclusos." });
+  const image = await saveImage(id, d, "editar", "incluso");
+  const pos = (e!.inclusions.at(-1)?.position ?? 0) + 1;
+  const { error } = await db().from("event_inclusions").insert({ event_id: id, title, description, image_path: image, position: pos });
+  if (error) { if (image) await db().storage.from("banners").remove([image]); back(id, "editar", { erro: "Não foi possível salvar o item." }); }
+  back(id, "editar", { ok: "Item incluso adicionado." });
+}
+
+export async function editInclusionAction(d: FormData): Promise<void> {
+  const { id } = await manager(d);
+  const incId = int(d, "inclusionId");
+  const title = txt(d, "title").slice(0, 80), description = txt(d, "description").slice(0, 200);
+  if (title.length < 2) back(id, "editar", { erro: "Informe o nome do item incluso." });
+  const e = await getEvent(id);
+  const cur = e!.inclusions.find((x) => x.id === incId);
+  if (!cur) back(id, "editar", { erro: "Item não encontrado neste evento." });
+  const old = cur!.image_path;
+  const image = await saveImage(id, d, "editar", "incluso");
+  const image_path = image ?? (d.get("removeImage") === "on" ? null : old);
+  const { error } = await db().from("event_inclusions").update({ title, description, image_path }).eq("id", incId).eq("event_id", id);
+  if (error) { if (image) await db().storage.from("banners").remove([image]); back(id, "editar", { erro: "Não foi possível salvar o item." }); }
+  if (old && old !== image_path) await db().storage.from("banners").remove([old]);
+  back(id, "editar", { ok: "Item incluso atualizado." });
+}
+
+export async function removeInclusionAction(d: FormData): Promise<void> {
+  const { id } = await manager(d);
+  const incId = int(d, "inclusionId");
+  const e = await getEvent(id);
+  const img = e?.inclusions.find((x) => x.id === incId)?.image_path;
+  await db().from("event_inclusions").delete().eq("id", incId).eq("event_id", id);
+  if (img) await db().storage.from("banners").remove([img]);
+  back(id, "editar", { ok: "Item incluso removido." });
 }
 
 export async function setAgeRefAction(d: FormData): Promise<void> {

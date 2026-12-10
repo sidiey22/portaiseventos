@@ -280,3 +280,9 @@ label.bump.out { opacity: .6; cursor: not-allowed; }
 .bump-check { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-weight: 700; font-size: 15px; }
 .bump-check input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
 @media (max-width: 480px) { label.bump { flex-direction: column; } .bump-img { width: 100%; aspect-ratio: 16 / 10; } }
+
+/* Incluso no ingresso: fotos grandes do que vem com o ingresso */
+.incl-grid { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.incl-grid li { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.incl-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: var(--surface-2); }
+.incl-grid strong { font-size: 1.05rem; }

@@ -3,7 +3,7 @@ import { Art } from "@/components/art";
 import { Icon } from "@/components/icons";
 import { Rich } from "@/components/rich";
 import { PlaceMap } from "@/components/map";
-import { availability, bandLabel, expireStale, extrasForSale, getPublishedBySlug, refDate } from "@/lib/events";
+import { availability, bandLabel, bannerUrl, expireStale, extrasForSale, getPublishedBySlug, refDate } from "@/lib/events";
 import { formatBRL, formatDate, formatDateTime, formatRange } from "@/lib/time";
 import { Checkout } from "./checkout";
 import { db, unwrap } from "@/lib/supabase";
@@ -41,6 +41,20 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       </div>
       <div className="ev-layout">
         <div className="ev-main">
+          {e.inclusions.length > 0 && (
+            <section className="incl" aria-label="Incluso no ingresso">
+              <h2>Incluso no seu ingresso</h2>
+              <ul className="incl-grid">
+                {e.inclusions.map((x) => (
+                  <li key={x.id}>
+                    {x.image_path && /* eslint-disable-next-line @next/next/no-img-element */ <img src={bannerUrl(x.image_path) ?? ""} alt={x.title} loading="lazy" />}
+                    <strong>{x.title}</strong>
+                    {x.description && <span className="muted small">{x.description}</span>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {e.description && <><h2>Sobre o evento</h2><div className="ev-desc"><Rich text={e.description} /></div></>}
           {(e.place_lat != null || e.place_address) && <><h2>Local</h2><PlaceMap lat={e.place_lat} lng={e.place_lng} name={e.place_name} /></>}
           {over ? <p className="notice">Este evento já aconteceu.</p> : a.salesOpen ? (
