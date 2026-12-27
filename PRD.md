@@ -414,3 +414,7 @@ Produto opcional vendido junto com o ingresso (ex.: um copo na Sede Disparo, out
 - Seção da página do evento ("Incluso no seu ingresso") com foto, nome e descrição do que já vem com o ingresso (ex.: copo e tirante). Só vitrine: não é vendido à parte e não muda preço, estoque nem check-in.
 - Administrador e gerente cadastram em "Dados do evento" (até 12 itens; foto opcional JPG/PNG/WebP até 3 MB; editar, trocar ou remover). Tabela `event_inclusions`; fotos em `banners/incluso/`. Migração `20261210_incluso_no_ingresso.sql`.
 - A vitrine pública `/api/public/eventos` não muda.
+
+### 19.3 Cupons: editar e excluir — 2026-12-27
+- Na tela de Cupons, o administrador pode **editar** um cupom (código, evento, tipo, valor, validade, limite de usos). A mudança vale só para novas compras; quem já comprou mantém o desconto que teve. O limite de usos não pode ficar abaixo dos usos em andamento.
+- **Excluir** só aparece para cupom nunca usado em nenhuma compra; cupom já usado não é excluído (para não perder o histórico): usa-se "Desativar". Sem mudança no banco.
