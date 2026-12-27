@@ -18,6 +18,9 @@ export type EventRow = {
   status: EventStatus;
   banner_path: string | null;
   age_ref_date: string | null;
+  /** Desconto automático de grupo/família: a partir de group_min ingressos, cada um ganha group_discount_cents. */
+  group_min: number | null;
+  group_discount_cents: number;
 };
 
 export type Lot = { id: number; event_id: number; name: string; price_cents: number; quantity: number; starts_at: string | null; ends_at: string | null; position: number };
@@ -39,7 +42,7 @@ export type Order = {
   id: number; code: string; event_id: number; session_id: number | null;
   buyer_name: string; buyer_email: string; buyer_phone: string; buyer_cpf: string;
   status: OrderStatus; ticket_count: number; requested_coupon: string | null;
-  subtotal_cents: number; age_discount_cents: number; combo_discount_cents: number; coupon_discount_cents: number; total_cents: number;
+  subtotal_cents: number; age_discount_cents: number; combo_discount_cents: number; group_discount_cents: number; coupon_discount_cents: number; total_cents: number;
   /** Parte do total que é de itens extras (já somada em total_cents). */
   extras_cents: number;
   expires_at: string | null; offered_until: string | null; offer_notified_at: string | null; tickets_emailed_at: string | null;
@@ -57,7 +60,7 @@ export type Ticket = {
 
 export type Quote = {
   tickets: { position: number; lot_id: number | null; base: number; age: number; age_band_id: number | null; age_discount: number; price: number; combo_id: number | null; extras: { extra_id: number; name: string; price: number }[] }[];
-  subtotal: number; age_discount: number; combo_discount: number; combo_total: number; coupon_id: number | null; coupon_discount: number;
+  subtotal: number; age_discount: number; combo_discount: number; combo_total: number; group_discount: number; coupon_id: number | null; coupon_discount: number;
   extras: { extra_id: number; name: string; quantity: number; unit_price: number; total: number }[]; extras_total: number;
   /** Total a pagar: ingressos com descontos e cupom, mais os itens extras. */
   total: number;

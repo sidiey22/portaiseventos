@@ -348,6 +348,22 @@ export async function removeBandAction(d: FormData): Promise<void> {
   back(id, "precos", { ok: "Faixa removida." });
 }
 
+/** Desconto automático de grupo/família (só administrador): a partir de N ingressos na mesma compra, cada ingresso ganha um desconto fixo. */
+export async function setGroupDiscountAction(d: FormData): Promise<void> {
+  await requireAdmin();
+  const id = int(d, "eventId");
+  if (d.get("off") !== null) {
+    await db().from("events").update({ group_min: null, group_discount_cents: 0 }).eq("id", id);
+    back(id, "precos", { ok: "Desconto de grupo desligado." });
+  }
+  const min = int(d, "min"), cents = parseMoneyToCents(txt(d, "discount"));
+  if (!(min >= 2 && min <= 20)) back(id, "precos", { erro: "O mínimo de ingressos vai de 2 a 20." });
+  if (!cents) back(id, "precos", { erro: "Informe o desconto por ingresso, por exemplo 10,00." });
+  const { error } = await db().from("events").update({ group_min: min, group_discount_cents: cents }).eq("id", id);
+  if (error) back(id, "precos", { erro: "Não foi possível salvar o desconto." });
+  back(id, "precos", { ok: "Desconto de grupo salvo." });
+}
+
 export async function addComboAction(d: FormData): Promise<void> {
   await requireAdmin();
   const id = int(d, "eventId"), count = int(d, "count"), price = parseMoneyToCents(txt(d, "price"));

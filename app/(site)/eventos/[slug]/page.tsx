@@ -61,7 +61,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             <div className="reg-box" id="inscricao">
               <Checkout
                 event={{ id: e.id, kind: e.kind, questions: e.questions, sessions: e.sessions.map((s) => ({ id: s.id, label: `${s.name} · ${formatDateTime(s.starts_at)}` })),
-                  combos: combos.map((c) => ({ id: c.id, name: c.name, count: c.ticket_count, price: c.price_cents })), extras: extrasSale }}
+                  combos: combos.map((c) => ({ id: c.id, name: c.name, count: c.ticket_count, price: c.price_cents })), extras: extrasSale,
+                  group: e.kind === "paid" && e.group_min && e.group_discount_cents > 0 ? { min: e.group_min, discount: e.group_discount_cents } : null }}
                 lotLabel={a.lot ? `${a.lot.name} · ${formatBRL(a.lot.price_cents)}` : e.kind === "free" ? "Gratuito" : ""}
                 seatsLeft={a.seatsLeft}
               />

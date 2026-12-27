@@ -418,3 +418,10 @@ Produto opcional vendido junto com o ingresso (ex.: um copo na Sede Disparo, out
 ### 19.3 Cupons: editar e excluir — 2026-12-27
 - Na tela de Cupons, o administrador pode **editar** um cupom (código, evento, tipo, valor, validade, limite de usos). A mudança vale só para novas compras; quem já comprou mantém o desconto que teve. O limite de usos não pode ficar abaixo dos usos em andamento.
 - **Excluir** só aparece para cupom nunca usado em nenhuma compra; cupom já usado não é excluído (para não perder o histórico): usa-se "Desativar". Sem mudança no banco.
+
+### 19.4 Desconto automático para grupo/família — 2026-12-27
+- Configurado por evento pago, só pelo administrador (aba "Lotes e preços"): **a partir de N ingressos** (2 a 20) na mesma compra, **cada ingresso** ganha um desconto fixo em R$. Ex.: jantar da virada a R$ 150; de 3 ingressos em diante, R$ 10 de desconto em cada.
+- Automático, sem cupom. Quem compra vê o aviso no formulário ("a partir de 3 ingressos, R$ 10,00 em cada"), e a linha "Desconto para grupo" no resumo e na página da compra.
+- Soma com o desconto por idade e com o cupom (o cupom continua por último). Não vale para ingressos dentro de combo nem para itens extras. O desconto nunca deixa o ingresso negativo. Evento gratuito não tem.
+- A inscrição presencial também recebe o desconto. Pagamento e reembolso seguem o total da compra.
+- Banco: colunas `events.group_min`, `events.group_discount_cents` e `orders.group_discount_cents`; `price_quote` e `place_order` atualizadas. Migração `20261227_desconto_familia.sql`.

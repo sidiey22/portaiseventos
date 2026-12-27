@@ -29,6 +29,7 @@ Portais Eventos é uma aplicação web da igreja Missionária Portais Eternos pa
 - **Reembolso:** sempre total, feito pelo administrador via botão que chama a API do Mercado Pago. Reembolso após o evento: a pessoa é orientada a falar com o líder.
 - **Check-in:** por QR code no celular de um voluntário, ou busca manual por nome num computador.
 - **Itens extras (2026-12-10):** produto opcional vendido com o ingresso (um de cada item por ingresso, estoque limitado, sem desconto de idade/combo/cupom), entrega marcada no check-in. Admin e gerente cadastram; credenciamento não vê valores. Ver PRD seção 19.
+- **Desconto de grupo/família (2026-12-27):** automático, por evento (administrador): a partir de N ingressos na mesma compra, desconto fixo em cada ingresso; sem cupom. Ver PRD seção 19.4.
 - **Acampamentos e retiros (ADIADO em 2026-11-04, não implementar por enquanto):** tipo de evento separado (`camp`): vários dias, sessões de manhã e noite, preço pela quantidade de dias (não pela sessão), controle de camas por noite e de alimentação. Check-in próprio por dia e sessão. Ver seção 12 do `PRD.md`.
 
 ## Papéis

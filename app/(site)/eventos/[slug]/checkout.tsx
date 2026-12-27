@@ -5,7 +5,7 @@ import { ONSITE_METHODS, PAYMENT_METHOD, type Question, type Quote } from "@/lib
 import { onsiteOrderAction } from "@/app/equipe/(painel)/eventos/actions";
 import { placeOrderAction, quoteAction } from "./actions";
 
-type Ev = { id: number; kind: "paid" | "free"; questions: Question[]; sessions: { id: number; label: string }[]; combos: { id: number; name: string; count: number; price: number }[]; extras?: { id: number; name: string; description: string; price: number; left: number; image: string | null }[] };
+type Ev = { id: number; kind: "paid" | "free"; questions: Question[]; sessions: { id: number; label: string }[]; combos: { id: number; name: string; count: number; price: number }[]; extras?: { id: number; name: string; description: string; price: number; left: number; image: string | null }[]; group?: { min: number; discount: number } | null };
 type P = { name: string; gender: string; birth_date: string; answers: Record<string, unknown>; extras: number[] };
 const brl = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const emptyPerson = (): P => ({ name: "", gender: "", birth_date: "", answers: {}, extras: [] });
@@ -105,6 +105,14 @@ export function Checkout({ event, lotLabel, seatsLeft, onsite = false }: { event
         </label>
       )}
 
+      {event.group && !wait && (
+        <div className={`group-promo${n >= event.group.min ? " on" : ""}`} role="status">
+          <strong>Vem em grupo? Ganhe desconto automático.</strong>{" "}
+          {n >= event.group.min
+            ? `Desconto aplicado: ${brl(event.group.discount)} em cada um dos ${n} ingressos.`
+            : `A partir de ${event.group.min} ingressos na mesma compra, ${brl(event.group.discount)} de desconto em cada um.`}
+        </div>
+      )}
       <h2>2. Participantes</h2>
       <p className="muted small">Um QR code para cada pessoa. Todos são enviados para o email de quem está comprando.</p>
       {people.map((p, i) => (
@@ -187,6 +195,7 @@ export function Checkout({ event, lotLabel, seatsLeft, onsite = false }: { event
               <p className="eyebrow" style={{ margin: "0 0 8px" }}>Resumo</p>
               <div className="sum-line"><span>{n} {n === 1 ? "ingresso" : "ingressos"}{event.kind === "paid" ? ` · ${lotLabel}` : ""}</span><span>{brl(q.subtotal)}</span></div>
               {q.age_discount > 0 && <div className="sum-line disc"><span>Desconto por idade</span><span>− {brl(q.age_discount)}</span></div>}
+              {q.group_discount > 0 && <div className="sum-line disc"><span>Desconto para grupo ({n} ingressos)</span><span>− {brl(q.group_discount)}</span></div>}
               {q.combo_total > 0 && <div className="sum-line disc"><span>Combo</span><span>{q.combo_discount >= 0 ? `− ${brl(q.combo_discount)}` : `+ ${brl(-q.combo_discount)}`}</span></div>}
               {q.coupon_discount > 0 && <div className="sum-line disc"><span>Cupom</span><span>− {brl(q.coupon_discount)}</span></div>}
               {q.extras.map((x) => <div className="sum-line" key={x.extra_id}><span>{x.name} × {x.quantity}</span><span>{brl(x.total)}</span></div>)}

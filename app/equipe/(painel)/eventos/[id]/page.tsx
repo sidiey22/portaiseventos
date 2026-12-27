@@ -301,6 +301,20 @@ async function Prices({ e, s, Hidden }: { e: EventFull; s: Staff; Hidden: () => 
         )}
       </div>
 
+      <h2>Desconto para grupo e família</h2>
+      <div className="card stack">
+        <p className="muted small" style={{ margin: 0 }}>Desconto automático, sem cupom: a partir de certo número de ingressos na mesma compra, <strong>cada ingresso</strong> ganha um valor fixo de desconto. Não vale para ingressos de combo nem para itens extras, e soma com o desconto por idade e com o cupom.</p>
+        {a ? (
+          <form className="row4" action={A.setGroupDiscountAction}><Hidden />
+            <label htmlFor="g-min">A partir de (ingressos)<input id="g-min" name="min" type="number" min={2} max={20} defaultValue={e.group_min ?? 3} required /></label>
+            <label htmlFor="g-disc">Desconto por ingresso (R$)<input id="g-disc" name="discount" inputMode="decimal" defaultValue={e.group_discount_cents ? (e.group_discount_cents / 100).toFixed(2).replace(".", ",") : ""} placeholder="10,00" required /></label>
+            <button className="btn" type="submit" style={{ alignSelf: "end" }}>Salvar</button>
+            {e.group_min && <button className="btn sec" type="submit" name="off" value="1" formNoValidate style={{ alignSelf: "end" }}>Desligar</button>}
+          </form>
+        ) : <p className="small muted" style={{ margin: 0 }}>Só o administrador configura.</p>}
+        <p className="small" style={{ margin: 0 }}>{e.group_min && e.group_discount_cents > 0 ? <>Ligado: a partir de <strong>{e.group_min} ingressos</strong>, <strong>{formatBRL(e.group_discount_cents)}</strong> de desconto em cada.</> : <span className="muted">Desligado.</span>}</p>
+      </div>
+
       <h2>Combos</h2>
       {!a && <p className="small muted">Só o administrador cria combos.</p>}
       <div className="card stack">
@@ -449,7 +463,8 @@ async function Onsite({ e, compra }: { e: EventFull; compra?: string }) {
           : !a.salesOpen ? <p className="notice">Não há lote à venda agora. Crie ou abra um lote em "Lotes e preços".</p>
           : <Checkout key={compra ?? "nova"} onsite seatsLeft={a.seatsLeft}
               event={{ id: e.id, kind: e.kind, questions: e.questions, sessions: e.sessions.map((x) => ({ id: x.id, label: `${x.name} · ${formatDateTime(x.starts_at)}` })),
-                combos: combos.map((c) => ({ id: c.id, name: c.name, count: c.ticket_count, price: c.price_cents })), extras: extrasSale }}
+                combos: combos.map((c) => ({ id: c.id, name: c.name, count: c.ticket_count, price: c.price_cents })), extras: extrasSale,
+                group: e.kind === "paid" && e.group_min && e.group_discount_cents > 0 ? { min: e.group_min, discount: e.group_discount_cents } : null }}
               lotLabel={a.lot ? `${a.lot.name} · ${formatBRL(a.lot.price_cents)}` : ""} />}
       </div>
     </div>

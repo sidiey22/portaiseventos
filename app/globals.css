@@ -286,3 +286,7 @@ label.bump.out { opacity: .6; cursor: not-allowed; }
 .incl-grid li { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .incl-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: var(--surface-2); }
 .incl-grid strong { font-size: 1.05rem; }
+
+/* Aviso do desconto automático de grupo/família */
+.group-promo { padding: 12px 14px; border: 1px dashed var(--accent); border-radius: 12px; background: var(--proto-bg); font-size: 15px; margin: 0 0 12px; }
+.group-promo.on { border-style: solid; }

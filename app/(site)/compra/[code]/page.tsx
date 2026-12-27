@@ -89,11 +89,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   );
 }
 
-function Breakdown({ o }: { o: { ticket_count: number; subtotal_cents: number; age_discount_cents: number; combo_discount_cents: number; coupon_discount_cents: number; extras_cents: number; total_cents: number } }) {
+function Breakdown({ o }: { o: { ticket_count: number; subtotal_cents: number; age_discount_cents: number; combo_discount_cents: number; group_discount_cents: number; coupon_discount_cents: number; extras_cents: number; total_cents: number } }) {
   return (
     <div className="sum-box">
       <div className="sum-line"><span>{o.ticket_count} {o.ticket_count === 1 ? "ingresso" : "ingressos"}</span><span>{formatBRL(o.subtotal_cents)}</span></div>
       {o.age_discount_cents > 0 && <div className="sum-line disc"><span>Desconto por idade</span><span>− {formatBRL(o.age_discount_cents)}</span></div>}
+      {o.group_discount_cents > 0 && <div className="sum-line disc"><span>Desconto para grupo</span><span>− {formatBRL(o.group_discount_cents)}</span></div>}
       {o.combo_discount_cents !== 0 && <div className="sum-line disc"><span>Combo</span><span>{o.combo_discount_cents > 0 ? `− ${formatBRL(o.combo_discount_cents)}` : `+ ${formatBRL(-o.combo_discount_cents)}`}</span></div>}
       {o.coupon_discount_cents > 0 && <div className="sum-line disc"><span>Cupom</span><span>− {formatBRL(o.coupon_discount_cents)}</span></div>}
       {o.extras_cents > 0 && <div className="sum-line"><span>Itens extras</span><span>{formatBRL(o.extras_cents)}</span></div>}
