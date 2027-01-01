@@ -152,6 +152,7 @@ export function Scanner({ eventId, initialToday }: { eventId: number; initialTod
             <p className="scan-title">{result.title}</p>
             {result.name && <p className="scan-name">{result.name}</p>}
             {result.status === "ok" || result.status === "already" ? null : <p className="scan-msg">{result.message}</p>}
+            {result.lot && (result.status === "ok" || result.status === "already") && <p className="scan-lot">{result.lot}</p>}
             {result.eventName && <p className="scan-meta">{result.eventName}</p>}
             {result.status === "ok" && <p className="scan-meta">Dia {result.dayText} · {result.time}</p>}
             {result.status === "already" && <p className="scan-meta">{result.firstTime ? `Primeiro check-in hoje às ${result.firstTime}` : "Já registrado hoje"}</p>}

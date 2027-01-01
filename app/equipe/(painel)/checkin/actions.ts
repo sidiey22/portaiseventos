@@ -14,6 +14,8 @@ export type CheckinResult = {
   ok: boolean; status: CheckinStatus; title: string; message: string;
   name?: string; eventName?: string; dayText?: string; time?: string; firstTime?: string; today?: number;
   /** Itens extras do ingresso (sem preço) e se já foram entregues. Só aparece quando o ingresso tem item. */
+  /** Nome do lote em que o ingresso foi comprado (nunca o preço). */
+  lot?: string;
   ticketCode?: string; extras?: { name: string; delivered: boolean }[];
 };
 
@@ -66,12 +68,13 @@ export async function checkInAction(eventId: number, raw: string): Promise<Check
   if (status === "wrong_event") return bad("wrong_event", "Ingresso de outro evento", "Este QR code não vale para o evento que está aberto no check-in.");
 
   // A partir daqui o ingresso é deste evento e o credenciador tem acesso: já pode mostrar o nome do participante.
-  const { data: t } = await db().from("tickets").select("id, name, orders!inner(status)").eq("code", code).eq("event_id", id).maybeSingle();
+  const { data: t } = await db().from("tickets").select("id, name, lots(name), orders!inner(status)").eq("code", code).eq("event_id", id).maybeSingle();
   const name = (t?.name as string | undefined) ?? undefined;
   const orderStatus = (t?.orders as unknown as { status?: string } | null)?.status;
   const { data: ev } = await db().from("events").select("name").eq("id", id).maybeSingle();
   const eventName = (ev?.name as string | undefined) ?? undefined;
-  const base = { name, eventName, dayText: dayLabel(day) };
+  const lot = ((t as unknown as { lots: { name: string } | null } | null)?.lots?.name) || undefined;
+  const base = { name, eventName, dayText: dayLabel(day), ...(lot ? { lot } : {}) };
   const items = status === "ok" || status === "already" ? await ticketItems(t?.id as number | undefined) : [];
   const withItems = items.length ? { ticketCode: code, extras: items } : {};
 

@@ -290,3 +290,6 @@ label.bump.out { opacity: .6; cursor: not-allowed; }
 /* Aviso do desconto automático de grupo/família */
 .group-promo { padding: 12px 14px; border: 1px dashed var(--accent); border-radius: 12px; background: var(--proto-bg); font-size: 15px; margin: 0 0 12px; }
 .group-promo.on { border-style: solid; }
+
+/* Lote do ingresso no check-in: bem visível para o credenciamento */
+.scan-lot { display: inline-block; margin: 6px 0 2px; padding: 6px 16px; border-radius: 999px; background: rgba(255,255,255,.92); color: #17171a; font-size: 1.35rem; font-weight: 900; }

@@ -37,6 +37,11 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
   for (const x of unwrap(await db().rpc("checkin_extras", { p_user: s.id, p_event: e.id })) as { ticket_code: string; extra_name: string; delivered: boolean }[]) {
     items.set(x.ticket_code, [...(items.get(x.ticket_code) ?? []), { name: x.extra_name, delivered: x.delivered }]);
   }
+  // Lote em que cada ingresso foi comprado (só o nome do lote, nunca o preço).
+  const lots = new Map<string, string>();
+  for (const x of unwrap(await db().from("tickets").select("code, lots(name)").eq("event_id", e.id)) as unknown as { code: string; lots: { name: string } | null }[]) {
+    if (x.lots?.name) lots.set(x.code, x.lots.name);
+  }
   const busca = (sp.busca ?? "").trim();
   const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   const shown = busca ? list.filter((t) => norm(t.name).includes(norm(busca))) : list;
@@ -61,9 +66,9 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
       </form>
       <div style={{ marginTop: 12 }}>
         {shown.length ? (
-          <div className="card table-scroll"><table><thead><tr><th>Participante</th>{items.size > 0 && <th>Itens extras</th>}<th /></tr></thead><tbody>
+          <div className="card table-scroll"><table><thead><tr><th>Participante</th>{lots.size > 0 && <th>Lote</th>}{items.size > 0 && <th>Itens extras</th>}<th /></tr></thead><tbody>
             {shown.slice(0, 200).map((t) => (
-              <tr key={t.ticket_code}><td>{t.name}</td>
+              <tr key={t.ticket_code}><td>{t.name}</td>{lots.size > 0 && <td><span className="badge">{lots.get(t.ticket_code) ?? "—"}</span></td>}
                 {items.size > 0 && <td>{(() => {
                   const its = items.get(t.ticket_code);
                   if (!its) return <span className="muted small">—</span>;
